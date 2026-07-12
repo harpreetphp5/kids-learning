@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#7c4dff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Little Talker">
+<meta name="description" content="Speech therapy word practice for toddlers — flashcards, lip-sync, games. English + Hindi.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗣️</text></svg>">
+<title>Little Talker 🗣️</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; touch-action:manipulation; }
+  html,body { height:100%; overflow:hidden; font-family:'Comic Sans MS','Chalkboard SE','Segoe UI',sans-serif; }
+  body { background:linear-gradient(160deg,#fef6ff 0%,#e8f7ff 50%,#fffbe8 100%); display:flex; flex-direction:column;
+         height:100dvh; overscroll-behavior:none; position:fixed; inset:0; width:100%; }
+
+  /* ---------- Top bar ---------- */
+  #topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; }
+  #title { font-size:clamp(16px,4vw,24px); font-weight:bold; color:#7c4dff; white-space:nowrap; }
+  #stars { font-size:clamp(15px,3.5vw,20px); background:#fff; border-radius:20px; padding:4px 12px; box-shadow:0 2px 6px rgba(0,0,0,.12); color:#f59e0b; font-weight:bold; }
+  #langBtn { font-size:clamp(14px,3.5vw,19px); font-weight:bold; background:#fff; border:3px solid #7c4dff; color:#7c4dff; border-radius:20px; padding:4px 12px; box-shadow:0 2px 6px rgba(0,0,0,.12); cursor:pointer; }
+  #langBtn:active { transform:scale(.93); }
+  #gearBtn { font-size:24px; background:#fff; border:none; border-radius:50%; width:44px; height:44px; box-shadow:0 2px 6px rgba(0,0,0,.15); cursor:pointer; flex:none; }
+  #voiceBtn { font-size:22px; background:#fff; border:none; border-radius:50%; width:44px; height:44px; box-shadow:0 2px 6px rgba(0,0,0,.15); cursor:pointer; flex:none; opacity:.55; }
+  #voiceBtn.on { opacity:1; background:#fee2e2; animation:pulse 1.4s infinite; box-shadow:0 0 0 3px #ef444455; }
+  #cmdToast { position:fixed; bottom:96px; left:50%; transform:translateX(-50%); background:#4c1d95; color:#fff;
+              font-weight:bold; font-size:16px; padding:8px 18px; border-radius:20px; z-index:95; display:none;
+              box-shadow:0 4px 12px rgba(0,0,0,.3); white-space:nowrap; }
+
+  /* ---------- Screens ---------- */
+  .screen { flex:1; display:none; flex-direction:column; overflow:hidden; position:relative; }
+  .screen.active { display:flex; }
+
+  /* ---------- Face (cartoon SVG or real photo + mouth overlay) ---------- */
+  .faceBox { position:relative; border-radius:50%; overflow:hidden; flex:none; box-shadow:0 4px 12px rgba(0,0,0,.18); border:4px solid #fff; background:#ffdfc4; }
+  .faceBox img { width:100%; height:100%; object-fit:cover; pointer-events:none; }
+  .mouthOverlay { position:absolute; transform:translate(-50%,-50%); pointer-events:none; opacity:.9; }
+  .eye { animation:blink 4s infinite; transform-box:fill-box; transform-origin:center; }
+  @keyframes blink { 0%,91%,100%{transform:scaleY(1)} 95%{transform:scaleY(.08)} }
+
+  /* ---------- Flashcards ---------- */
+  #cardStage { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; padding:6px 8px 0; }
+  .navArrow { font-size:44px; background:#ffffffcc; border:none; border-radius:50%; width:64px; height:64px; box-shadow:0 3px 8px rgba(0,0,0,.15); cursor:pointer; flex:none; color:#7c4dff; }
+  .navArrow:active { transform:scale(.9); }
+  #flashcard { flex:1; max-width:560px; height:100%; max-height:64vh; background:#fff; border-radius:32px; box-shadow:0 10px 30px rgba(124,77,255,.2); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px; cursor:pointer; border:6px solid #e9deff; }
+  #flashcard.bounce { animation:bounce .5s; }
+  @keyframes bounce { 0%{transform:scale(1)} 35%{transform:scale(1.07)} 70%{transform:scale(.97)} 100%{transform:scale(1)} }
+  .cardPic { width:min(56vw,300px); height:min(32vh,240px); display:flex; align-items:center; justify-content:center; }
+  .cardPic img { max-width:100%; max-height:100%; border-radius:24px; object-fit:cover; box-shadow:0 4px 14px rgba(0,0,0,.15); pointer-events:none; }
+  .cardPic .bigEmoji { font-size:min(34vw,170px); line-height:1; }
+  .cardRow { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:8px; }
+  .cardWord { font-size:clamp(34px,8vw,58px); font-weight:bold; color:#4c1d95; letter-spacing:1px; }
+  .cardHindi { font-size:clamp(18px,4.5vw,28px); color:#f97316; font-weight:bold; }
+  .tapHint { font-size:14px; color:#a78bfa; margin-top:6px; }
+  #dots { text-align:center; padding:6px 0 2px; font-size:11px; letter-spacing:2px; color:#c4b5fd; white-space:nowrap; overflow:hidden; }
+  #speedRow { display:flex; align-items:center; justify-content:center; gap:10px; padding:6px 12px 2px; flex-wrap:wrap; }
+  #deckRow { display:flex; justify-content:center; gap:10px; padding:4px 12px 0; }
+  .deckBtn { border:3px solid #14b8a655; background:#fff; color:#0f766e; font-weight:bold; font-size:clamp(14px,3.5vw,18px); border-radius:18px; padding:7px 14px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.1); }
+  .deckBtn.on { background:#14b8a6; color:#fff; border-color:#14b8a6; }
+  .spdBtn { border:3px solid #7c4dff55; background:#fff; color:#7c4dff; font-weight:bold; font-size:clamp(14px,3.5vw,18px); border-radius:18px; padding:8px 14px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.1); }
+  .spdBtn.on { background:#7c4dff; color:#fff; border-color:#7c4dff; }
+  #teachBtn { border:none; background:linear-gradient(135deg,#f97316,#f59e0b); color:#fff; font-weight:bold; font-size:clamp(15px,4vw,20px); border-radius:18px; padding:9px 18px; cursor:pointer; box-shadow:0 4px 10px rgba(249,115,22,.4); }
+  #teachBtn:active { transform:scale(.94); }
+  #yourTurn { position:fixed; top:30%; left:0; right:0; text-align:center; font-size:clamp(30px,8vw,54px); font-weight:bold; color:#f97316; text-shadow:0 3px 0 #fff; z-index:96; display:none; pointer-events:none; animation:pulse 1.2s infinite; }
+
+  /* ---------- Find game ---------- */
+  #promptBar { display:flex; align-items:center; justify-content:center; gap:12px; padding:8px; }
+  #promptText { font-size:clamp(20px,5vw,32px); font-weight:bold; color:#4c1d95; }
+  #hearBtn { font-size:28px; border:none; background:#7c4dff; color:#fff; border-radius:50%; width:54px; height:54px; box-shadow:0 4px 10px rgba(124,77,255,.4); cursor:pointer; flex:none; }
+  #hearBtn:active { transform:scale(.9); }
+  #choices { flex:1; display:flex; align-items:center; justify-content:center; gap:4vw; padding:10px 4vw 24px; flex-wrap:wrap; }
+  .choice { width:min(40vw,290px); height:min(40vw,290px); background:#fff; border-radius:28px; border:6px solid #e9defff0; box-shadow:0 8px 20px rgba(0,0,0,.12); display:flex; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; transition:transform .15s; }
+  .choice:active { transform:scale(.95); }
+  .choice img { width:100%; height:100%; object-fit:cover; pointer-events:none; }
+  .choice .bigEmoji { font-size:min(26vw,150px); }
+  .choice.right { border-color:#22c55e; animation:bounce .5s; }
+  .choice.wrong { animation:shake .4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-12px)} 75%{transform:translateX(12px)} }
+
+  /* ---------- Say It (balloon) ---------- */
+  #sayTop { display:flex; align-items:center; justify-content:center; gap:12px; padding:8px; }
+  #sayWordTxt { font-size:clamp(26px,7vw,44px); font-weight:bold; color:#4c1d95; }
+  #sayHear { font-size:26px; border:none; background:#7c4dff; color:#fff; border-radius:50%; width:50px; height:50px; box-shadow:0 4px 10px rgba(124,77,255,.4); cursor:pointer; flex:none; }
+  #balloonArea { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding-bottom:10px; }
+  #balloonWrap { position:relative; display:flex; flex-direction:column; align-items:center;
+                 animation:sway 3.2s ease-in-out infinite; transform-origin:top center; }
+  @keyframes sway { 0%,100%{transform:rotate(-3deg)} 50%{transform:rotate(3deg)} }
+  #balloon { position:relative; width:min(46vw,230px); height:min(54vw,265px);
+             background:radial-gradient(circle at 32% 26%, var(--b1,#ff8fb3) 0%, var(--b2,#f43f7a) 72%);
+             border-radius:50% 50% 50% 50% / 46% 46% 54% 54%;
+             display:flex; align-items:center; justify-content:center;
+             box-shadow:inset -12px -18px 30px rgba(0,0,0,.18), inset 6px 8px 18px rgba(255,255,255,.25), 0 14px 28px rgba(0,0,0,.22);
+             transition:transform .12s ease-out; cursor:pointer; }
+  #balloon::before { content:''; position:absolute; top:11%; left:16%; width:28%; height:22%;
+             background:rgba(255,255,255,.6); border-radius:50%; transform:rotate(-28deg); filter:blur(3px); }
+  #balloon::after { content:''; position:absolute; bottom:-16px; left:50%; transform:translateX(-50%);
+             border-left:9px solid transparent; border-right:9px solid transparent; border-top:17px solid var(--b2,#f43f7a); }
+  #balloon.pop { animation:popGo .45s ease forwards; }
+  @keyframes popGo { 40%{transform:scale(1.35)} 100%{transform:scale(0); opacity:0} }
+  #balloonInner { font-size:min(20vw,96px); pointer-events:none; filter:drop-shadow(0 3px 4px rgba(0,0,0,.25)); }
+  #balloonInner img { width:min(26vw,130px); height:min(26vw,130px); object-fit:cover; border-radius:50%; border:4px solid #fff; }
+  #balloonString { margin-top:14px; }
+  .burst { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%); font-size:min(34vw,160px);
+           pointer-events:none; animation:burstA .55s ease forwards; z-index:5; }
+  @keyframes burstA { 0%{transform:translate(-50%,-50%) scale(.3); opacity:1} 100%{transform:translate(-50%,-50%) scale(1.7); opacity:0} }
+  #micBar { width:min(70vw,320px); height:18px; background:#fff; border-radius:12px; box-shadow:inset 0 2px 5px rgba(0,0,0,.15); overflow:hidden; }
+  #micFill { height:100%; width:0%; background:linear-gradient(90deg,#fbbf24,#22c55e); border-radius:12px; transition:width .1s linear; }
+  #sayHint { font-size:clamp(14px,3.6vw,18px); color:#a78bfa; font-weight:bold; text-align:center; padding:0 14px; }
+
+  /* ---------- Sounds ---------- */
+  #soundGrid { flex:1; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px; padding:12px 16px 24px; }
+  .soundCard { background:#fff; border-radius:24px; border:5px solid #ffe4c4; box-shadow:0 5px 14px rgba(0,0,0,.1); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px 8px; cursor:pointer; min-height:150px; }
+  .soundCard:active { transform:scale(.94); }
+  .soundCard .bigEmoji { font-size:64px; }
+  .soundCard .sw { font-weight:bold; color:#4c1d95; font-size:20px; margin-top:6px; }
+  .soundCard .ss { color:#f97316; font-size:15px; font-weight:bold; }
+
+  /* ---------- Bottom nav ---------- */
+  #nav { display:flex; gap:10px; padding:8px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .navBtn { flex:1; border:none; border-radius:22px; padding:10px 4px; font-size:clamp(15px,3.5vw,20px); font-weight:bold; background:#fff; color:#7c4dff; box-shadow:0 3px 8px rgba(0,0,0,.12); cursor:pointer; }
+  .navBtn .nemoji { font-size:26px; display:block; }
+  .navBtn.on { background:#7c4dff; color:#fff; }
+
+  /* ---------- Parent panel ---------- */
+  #parentPanel { position:fixed; inset:0; background:#f8f5ff; z-index:50; display:none; flex-direction:column; }
+  #parentPanel.open { display:flex; }
+  #ppHead { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; background:#7c4dff; color:#fff; }
+  #ppHead h2 { font-size:20px; }
+  #ppClose { font-size:22px; background:#fff; color:#7c4dff; border:none; border-radius:50%; width:42px; height:42px; cursor:pointer; font-weight:bold; }
+  #ppBody { flex:1; overflow-y:auto; padding:14px 16px 40px; }
+  .ppNote { background:#fff7ed; border:2px dashed #fdba74; border-radius:14px; padding:10px 14px; font-size:14px; color:#9a3412; margin-bottom:14px; line-height:1.45; }
+  .ppToggle { display:flex; align-items:center; justify-content:space-between; background:#fff; border-radius:14px; padding:12px 14px; margin-bottom:10px; font-size:16px; color:#4c1d95; font-weight:bold; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  .ppToggle input { width:24px; height:24px; accent-color:#7c4dff; }
+  .ppRow { display:flex; align-items:center; gap:10px; background:#fff; border-radius:14px; padding:10px 12px; margin-bottom:8px; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  .ppRow .rEmoji { font-size:30px; width:40px; text-align:center; }
+  .ppRow .rName { flex:1; font-weight:bold; color:#4c1d95; font-size:17px; }
+  .ppRow .rName small { display:block; color:#94a3b8; font-weight:normal; font-size:12px; }
+  .ppBtn { border:none; border-radius:12px; padding:9px 12px; font-size:18px; cursor:pointer; background:#ede9fe; }
+  .ppBtn.rec.recording { background:#ef4444; color:#fff; animation:pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+  .ppBtn.has { background:#dcfce7; }
+  #faceRow { border:3px solid #7c4dff33; }
+
+  /* ---------- Mouth position picker ---------- */
+  #mouthPicker { position:fixed; inset:0; background:rgba(30,10,60,.85); z-index:99; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; }
+  #mouthPicker.open { display:flex; }
+  #mouthPicker p { color:#fff; font-size:18px; font-weight:bold; text-align:center; }
+  #mpModes { display:flex; gap:10px; }
+  .mpMode { border:none; border-radius:14px; padding:9px 16px; font-weight:bold; font-size:16px; background:#ffffff33; color:#fff; cursor:pointer; }
+  .mpMode.on { background:#fff; color:#7c4dff; }
+  #mpRound { position:relative; width:min(70vw,300px,50dvh); aspect-ratio:1/1; border-radius:50%; overflow:hidden; touch-action:none; background:#222; border:4px solid #fff; cursor:grab; }
+  #mpRound img { width:100%; height:100%; object-fit:cover; pointer-events:none; transform-origin:center; }
+  #mpDone { font-size:18px; font-weight:bold; background:#22c55e; color:#fff; border:none; border-radius:16px; padding:12px 28px; cursor:pointer; }
+
+  /* ---------- Object animations ---------- */
+  @keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  .cardPic img, .cardPic .bigEmoji, .choice .bigEmoji, .soundCard .bigEmoji { animation:floaty 3.5s ease-in-out infinite; }
+  @keyframes aBounce { 0%,100%{transform:translateY(0)} 25%{transform:translateY(-28px) scale(1.06)} 50%{transform:translateY(0)} 70%{transform:translateY(-13px)} }
+  @keyframes aWiggle { 0%,100%{transform:rotate(0)} 20%{transform:rotate(-10deg)} 40%{transform:rotate(10deg)} 60%{transform:rotate(-8deg)} 80%{transform:rotate(8deg)} }
+  @keyframes aFly { 0%,100%{transform:translate(0,0)} 25%{transform:translate(-15px,-16px) rotate(-6deg)} 50%{transform:translate(0,-28px)} 75%{transform:translate(15px,-14px) rotate(6deg)} }
+  @keyframes aSwim { 0%,100%{transform:translateX(0) rotate(0)} 25%{transform:translateX(-18px) rotate(-6deg)} 75%{transform:translateX(18px) rotate(6deg)} }
+  @keyframes aDrive { 0%{transform:translateX(-34px)} 55%{transform:translateX(34px)} 100%{transform:translateX(0)} }
+  @keyframes aPulse { 0%,100%{transform:scale(1)} 30%{transform:scale(1.2)} 60%{transform:scale(.94)} }
+  .anim-bounce img,.anim-bounce .bigEmoji { animation:aBounce 1s ease; }
+  .anim-wiggle img,.anim-wiggle .bigEmoji { animation:aWiggle 1s ease; }
+  .anim-fly img,.anim-fly .bigEmoji { animation:aFly 1.1s ease; }
+  .anim-swim img,.anim-swim .bigEmoji { animation:aSwim 1.1s ease; }
+  .anim-drive img,.anim-drive .bigEmoji { animation:aDrive 1s ease; }
+  .anim-pulse img,.anim-pulse .bigEmoji { animation:aPulse 1s ease; }
+
+  /* ---------- Confetti / praise ---------- */
+  .confetti { position:fixed; top:-40px; font-size:30px; z-index:98; pointer-events:none; animation:fall linear forwards; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(360deg); opacity:.9; } }
+  #praise { position:fixed; top:38%; left:0; right:0; text-align:center; font-size:clamp(40px,10vw,76px); font-weight:bold; color:#22c55e; text-shadow:0 3px 0 #fff; z-index:97; display:none; pointer-events:none; animation:pop .3s; }
+  @keyframes pop { from{transform:scale(.4)} to{transform:scale(1)} }
+
+  /* ---------- Phones (portrait) ---------- */
+  @media (max-width:480px){
+    #topbar { padding:6px 8px; gap:6px; }
+    #title { font-size:15px; }
+    #stars { font-size:14px; padding:3px 10px; }
+    #langBtn { font-size:14px; padding:3px 10px; border-width:2px; }
+    #gearBtn { width:38px; height:38px; font-size:20px; }
+    #voiceBtn { width:38px; height:38px; font-size:18px; }
+    #title { display:none; }
+    .navArrow { width:48px; height:48px; font-size:32px; }
+    #cardStage { gap:4px; padding:4px 4px 0; }
+    #flashcard { border-radius:24px; padding:10px; border-width:4px; }
+    .cardPic { height:min(28vh,240px); }
+    .cardRow { gap:10px; margin-top:4px; }
+    #deckRow, #speedRow { gap:6px; }
+    .deckBtn { padding:5px 10px; border-width:2px; }
+    .spdBtn { padding:6px 10px; border-width:2px; }
+    #teachBtn { padding:7px 12px; }
+    #choices { gap:3vw; padding:8px 3vw 16px; }
+    .choice { width:min(43vw,240px); height:min(43vw,240px); border-radius:22px; border-width:4px; }
+    #soundGrid { grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px; padding:10px 10px 20px; }
+    .soundCard { min-height:120px; border-width:4px; }
+    .soundCard .bigEmoji { font-size:48px; }
+    #nav { gap:6px; padding:6px 8px calc(8px + env(safe-area-inset-bottom)); }
+    .navBtn { padding:8px 2px; border-radius:18px; }
+    .navBtn .nemoji { font-size:22px; }
+  }
+  /* ---------- Phones (landscape) ---------- */
+  @media (max-height:480px){
+    #topbar { padding:3px 10px; }
+    #title { display:none; }
+    #dots { display:none; }
+    .cardPic { height:min(34vh,160px); }
+    .cardRow .faceBox, .cardRow > svg { width:min(90px,20vh) !important; height:min(90px,20vh) !important; }
+    .cardWord { font-size:clamp(24px,6vh,40px); }
+    .cardHindi { font-size:clamp(14px,4vh,22px); }
+    .tapHint { display:none; }
+    #flashcard { max-height:none; padding:8px; }
+    #deckRow, #speedRow { padding:2px 8px 0; }
+    .navBtn .nemoji { display:inline; font-size:18px; }
+    #nav { padding:4px 8px 6px; }
+    .navBtn { padding:5px 2px; }
+    .choice { width:min(34vh,180px); height:min(34vh,180px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="title">🗣️ Little Talker</div>
+  <div id="stars">⭐ <span id="starCount">0</span></div>
+  <button id="langBtn">🌐 English</button>
+  <button id="voiceBtn" title="Voice commands: next, back, play, pop…">🎙️</button>
+  <button id="gearBtn" title="Parents: press and hold">⚙️</button>
+</div>
+
+<!-- FLASHCARDS -->
+<div class="screen active" id="scr-cards">
+  <div id="deckRow">
+    <button class="deckBtn on" data-deck="basic">🏠 First Words</button>
+    <button class="deckBtn" data-deck="aussie">🦘 Aussie Animals</button>
+  </div>
+  <div id="cardStage">
+    <button class="navArrow" id="prevBtn">‹</button>
+    <div id="flashcard"></div>
+    <button class="navArrow" id="nextBtn">›</button>
+  </div>
+  <div id="speedRow">
+    <button class="spdBtn" data-spd="slow">🐢 Slow</button>
+    <button class="spdBtn on" data-spd="normal">🚶 Normal</button>
+    <button id="teachBtn">🎓 Teach</button>
+  </div>
+  <div id="dots"></div>
+</div>
+
+<!-- FIND GAME -->
+<div class="screen" id="scr-find">
+  <div id="promptBar">
+    <div id="promptFace"></div>
+    <div id="promptText">Where is …?</div>
+    <button id="hearBtn">🔊</button>
+  </div>
+  <div id="choices"></div>
+</div>
+
+<!-- SAY IT (voice pops the balloon) -->
+<div class="screen" id="scr-say">
+  <div id="sayTop">
+    <div id="sayFace"></div>
+    <div id="sayWordTxt">…</div>
+    <button id="sayHear">🔊</button>
+  </div>
+  <div id="balloonArea">
+    <div id="balloonWrap">
+      <div id="balloon"><span id="balloonInner">🎈</span></div>
+      <svg id="balloonString" width="40" height="58" aria-hidden="true">
+        <path d="M20,2 C8,18 32,36 20,56" stroke="#b0387f" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div id="micBar"><div id="micFill"></div></div>
+    <div id="sayHint">🎤 Say it — your voice blows up the balloon!</div>
+  </div>
+</div>
+
+<!-- SOUNDS -->
+<div class="screen" id="scr-sounds">
+  <div id="soundGrid"></div>
+</div>
+
+<div id="nav">
+  <button class="navBtn on" data-scr="cards"><span class="nemoji">🃏</span>Words</button>
+  <button class="navBtn" data-scr="find"><span class="nemoji">🔍</span>Find It</button>
+  <button class="navBtn" data-scr="say"><span class="nemoji">🎈</span>Say It!</button>
+  <button class="navBtn" data-scr="sounds"><span class="nemoji">🎵</span>Sounds</button>
+</div>
+
+<!-- PARENT PANEL -->
+<div id="parentPanel">
+  <div id="ppHead"><h2>👨‍👩‍👧 Parent Corner</h2><button id="ppClose">✕</button></div>
+  <div id="ppBody">
+    <div class="ppNote">
+      👶 <b>Real face lip-sync:</b> add a clear front-facing photo of your child below — his own face will "say" every word!<br>
+      🎙️ <b>Record your voice</b> per word — the mouth moves in realtime with your recording.<br>
+      Tip: open the app at <b>http://localhost/Speech%20Therapy/</b> (mic needs localhost, not a double-clicked file).
+    </div>
+    <div class="ppRow" id="faceRow">
+      <div class="rEmoji">👶</div>
+      <div class="rName">Child's real face<small id="faceStatus">no photo yet — using cartoon face</small></div>
+      <button class="ppBtn" id="facePhotoBtn" title="Add face photo">📷</button>
+      <button class="ppBtn" id="faceSpotBtn" title="Set mouth position">👄</button>
+      <button class="ppBtn" id="faceDelBtn" title="Remove photo">🗑️</button>
+    </div>
+    <div class="ppToggle"><span>Use my recorded voice first</span><input type="checkbox" id="prefVoice" checked></div>
+    <div id="ppRows"></div>
+  </div>
+</div>
+
+<!-- FACE FIT + MOUTH POSITION PICKER -->
+<div id="mouthPicker">
+  <p id="mpHint">Drag the photo to move it · slider to zoom</p>
+  <div id="mpModes">
+    <button class="mpMode on" id="mpModeFit">🔍 Fit photo</button>
+    <button class="mpMode" id="mpModeLips">👄 Place lips</button>
+  </div>
+  <div id="mpRound" class="talkFace"><img id="mpImg" alt="" draggable="false"><svg class="mouthOverlay" id="mpOv" viewBox="72 128 56 44"></svg></div>
+  <p style="font-size:15px;color:#fff"><span id="mpSliderLabel">🔍 Zoom:</span>
+    <input type="range" id="mpSlider" min="100" max="300" step="1" style="vertical-align:middle;width:200px"></p>
+  <button id="mpDone">✅ Done</button>
+</div>
+
+<div id="praise"></div>
+<div id="yourTurn">🎤 Your turn!</div>
+<div id="cmdToast"></div>
+<input type="file" id="photoInput" accept="image/*" style="display:none">
+<input type="file" id="faceInput" accept="image/*" style="display:none">
+
+<script>
+/* ================= DATA ================= */
+const IMG = f => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + f + '?width=640';
+/* t / tHi = teach-mode syllables: show (display), say (spoken chunks), vis (mouth shapes) */
+const WORDS = [
+ {id:'apple', en:'Apple', hi:'सेब',   hiR:'Seb',    emoji:'🍎', img:IMG('Red_Apple.jpg'), sound:'Crunch crunch!',
+   t:{show:'Ap · ple', say:'ah-pull'}, tHi:{show:'से · ब', say:'से-ब', vis:'se-b'}},
+ {id:'water', en:'Water', hi:'पानी',  hiR:'Paani',  emoji:'💧', img:IMG('Stilles_Mineralwasser.jpg'), sound:'Splash splash!',
+   t:{show:'Wa · ter', say:'wah-ter'}, tHi:{show:'पा · नी', say:'पा-नी', vis:'paa-nee'}},
+ {id:'ball',  en:'Ball',  hi:'गेंद',  hiR:'Gend',   emoji:'⚽', img:IMG('Football_Pallo_valmiina-cropped.jpg'), sound:'Boing boing!',
+   t:{show:'B… ball', say:'buh-ball'}, tHi:{show:'गें · द', say:'गें-द', vis:'ge-nd'}},
+ {id:'bird',  en:'Bird',  hi:'चिड़िया', hiR:'Chidiya',emoji:'🐦', img:IMG('Eopsaltria_australis_-_Mogo_Campground.jpg'), sound:'Tweet tweet!',
+   t:{show:'B… bird', say:'buh-bird'}, tHi:{show:'चि · ड़ि · या', say:'चि-ड़ि-या', vis:'chi-di-yaa'}},
+ {id:'dog',   en:'Dog',   hi:'कुत्ता', hiR:'Kutta',  emoji:'🐶', img:IMG('Labrador_Retriever_portrait.jpg'), sound:'Woof woof!',
+   t:{show:'D… dog', say:'duh-dog'}, tHi:{show:'कु · त्ता', say:'कु-त्ता', vis:'ku-ttaa'}},
+ {id:'cat',   en:'Cat',   hi:'बिल्ली', hiR:'Billi',  emoji:'🐱', img:IMG('Cat_November_2010-1a.jpg'), sound:'Meow meow!',
+   t:{show:'C… cat', say:'kuh-cat'}, tHi:{show:'बि · ल्ली', say:'बि-ल्ली', vis:'bi-llee'}},
+ {id:'cow',   en:'Cow',   hi:'गाय',   hiR:'Gaay',   emoji:'🐮', img:IMG('Cow_female_black_white.jpg'), sound:'Moo moo!',
+   t:{show:'C… cow', say:'kuh-cow'}, tHi:{show:'गा · य', say:'गा-य', vis:'gaa-ya'}},
+ {id:'duck',  en:'Duck',  hi:'बत्तख', hiR:'Battakh',emoji:'🦆', img:IMG('Anas_platyrhynchos_male_female_quadrat.jpg'), sound:'Quack quack!',
+   t:{show:'D… duck', say:'duh-duck'}, tHi:{show:'ब · त्तख', say:'ब-त्तख', vis:'ba-ttakh'}},
+ {id:'fish',  en:'Fish',  hi:'मछली',  hiR:'Machhli',emoji:'🐟', img:IMG('Georgia_Aquarium_-_Giant_Grouper.jpg'), sound:'Blub blub!',
+   t:{show:'F… fish', say:'fff-fish'}, tHi:{show:'मछ · ली', say:'मछ-ली', vis:'machh-lee'}},
+ {id:'banana',en:'Banana',hi:'केला',  hiR:'Kela',   emoji:'🍌', img:IMG('Banana-Single.jpg'), sound:null,
+   t:{show:'Ba · na · na', say:'ba-na-na'}, tHi:{show:'के · ला', say:'के-ला', vis:'ke-laa'}},
+ {id:'milk',  en:'Milk',  hi:'दूध',   hiR:'Doodh',  emoji:'🥛', img:IMG('Milk_glass.jpg'), sound:null,
+   t:{show:'M… milk', say:'mmm-milk'}, tHi:{show:'दू · ध', say:'दू-ध', vis:'doo-dh'}},
+ {id:'flower',en:'Flower',hi:'फूल',   hiR:'Phool',  emoji:'🌻', img:IMG('Sunflower_sky_backdrop.jpg'), sound:null,
+   t:{show:'Fla · wer', say:'flah-wer'}, tHi:{show:'फू · ल', say:'फू-ल', vis:'phoo-l'}},
+ {id:'moon',  en:'Moon',  hi:'चंदा',  hiR:'Chanda', emoji:'🌙', img:IMG('FullMoon2010.jpg'), sound:null,
+   t:{show:'M… moon', say:'mmm-moon'}, tHi:{show:'चं · दा', say:'चं-दा', vis:'chan-daa'}},
+ {id:'sun',   en:'Sun',   hi:'सूरज',  hiR:'Sooraj', emoji:'☀️', img:null, sound:null,
+   t:{show:'S… sun', say:'sss-sun'}, tHi:{show:'सू · रज', say:'सू-रज', vis:'soo-raj'}},
+ {id:'car',   en:'Car',   hi:'गाड़ी', hiR:'Gaadi',  emoji:'🚗', img:null, sound:'Vroom vroom!',
+   t:{show:'C… car', say:'kuh-car'}, tHi:{show:'गा · ड़ी', say:'गा-ड़ी', vis:'gaa-dee'}},
+];
+WORDS.forEach(w=>w.deck='basic');
+
+/* ---- Aussie Animals deck (photos auto-fetched from Wikipedia, cached) ----
+   A(id, English, en-syllables, Hindi, hi-syllables, hi-viseme-syllables, emoji, wikipediaTitle, sound) */
+function A(id,en,enS,hi,hiS,hiV,emoji,wiki,sound){
+  const w={id,en,hi,hiR:(hiV||'').replace(/-/g,''),emoji,img:wiki?'wiki:'+wiki:null,sound:sound||null,deck:'aussie',
+    t:{show:enS.split('-').join(' · '),say:enS}};
+  if(hi) w.tHi={show:hiS.split('-').join(' · '),say:hiS,vis:hiV};
+  return w;
+}
+function B(...args){ const w=A(...args); w.deck='basic'; return w; }
+WORDS.push(
+ A('kangaroo','Kangaroo','kan-ga-roo','कंगारू','कं-गा-रू','kan-gaa-roo','🦘','Kangaroo','Boing boing!'),
+ A('koala','Koala','ko-ah-la','कोआला','को-आ-ला','ko-aa-laa','🐨','Koala',null),
+ A('wombat','Wombat','wom-bat','वॉमबैट','वॉम-बैट','vom-bat','🐻','Wombat',null),
+ A('emu','Emu','ee-moo','ईमू','ई-मू','ee-moo','🐦','Emu',null),
+ A('platypus','Platypus','pla-ti-pus','प्लैटिपस','प्लै-टि-पस','plai-ti-pus','🦫','Platypus',null),
+ A('dingo','Dingo','din-go','डिंगो','डिं-गो','din-go','🐕','Dingo','Owoooo!'),
+ A('kookaburra','Kookaburra','koo-ka-bur-ra','कूकाबरा','कू-का-ब-रा','koo-kaa-ba-raa','🐦','Kookaburra','Koo koo ka ka ka!'),
+ A('echidna','Echidna','eh-kid-na','इकिडना','इ-किड-ना','i-kid-naa','🦔','Echidna',null),
+ A('possum','Possum','po-ssum','पॉसम','पॉ-सम','po-sam','🐭','Common brushtail possum',null),
+ A('wallaby','Wallaby','wa-la-bee','वॉलाबी','वॉ-ला-बी','vo-laa-bee','🦘','Wallaby',null),
+ A('cockatoo','Cockatoo','ko-ka-too','कॉकाटू','कॉ-का-टू','ko-kaa-too','🦜','Cockatoo','Squawk squawk!'),
+ A('galah','Galah','ga-lah','गलाह','ग-लाह','ga-laah','🦜','Galah',null),
+ A('crocodile','Crocodile','kro-ko-dile','मगरमच्छ','म-गर-मच्छ','ma-gar-machh','🐊','Saltwater crocodile','Snap snap!'),
+ A('tasdevil','Tassie Devil','ta-see-de-vil','टैसी डेविल','टै-सी-डे-विल','tai-see-de-vil','😈','Tasmanian devil','Grrrr!'),
+ A('quokka','Quokka','kwo-ka','क्वोका','क्वो-का','kwo-kaa','🐹','Quokka',null),
+ A('sugarglider','Sugar Glider','shu-gar-gly-der','शुगर ग्लाइडर','शु-गर-ग्लाइ-डर','shu-gar-glai-dar','🐿️','Sugar glider',null),
+ A('cassowary','Cassowary','ka-so-wa-ree','कैसोवरी','कै-सो-व-री','kai-so-va-ree','🦚','Cassowary',null),
+ A('lorikeet','Lorikeet','lo-ree-keet','लोरीकीट','लो-री-कीट','lo-ree-keet','🦜','Rainbow lorikeet',null),
+ A('magpie','Magpie','mag-pie','मैगपाई','मैग-पाई','mag-paai','🐦','Australian magpie','Warble warble!'),
+ A('pelican','Pelican','pe-li-kan','पेलिकन','पे-लि-कन','pe-li-kan','🐦','Australian pelican',null),
+ A('penguin','Penguin','pen-gwin','पेंगुइन','पें-गु-इन','pen-gu-in','🐧','Little penguin',null),
+ A('seal','Seal','sss-seal','सील','सी-ल','see-l','🦭','Australian sea lion','Arf arf!'),
+ A('dolphin','Dolphin','dol-fin','डॉल्फिन','डॉल-फिन','dol-fin','🐬','Dolphin','Eee eee eee!'),
+ A('shark','Shark','shh-shark','शार्क','शा-र्क','shaa-rk','🦈','Great white shark',null),
+ A('whale','Whale','wuh-whale','व्हेल','व्हे-ल','vhe-l','🐋','Humpback whale',null),
+ A('turtle','Turtle','tur-tle','कछुआ','क-छु-आ','ka-chhu-aa','🐢','Sea turtle',null),
+ A('frog','Frog','fff-frog','मेंढक','में-ढक','men-dhak','🐸','Australian green tree frog','Ribbit ribbit!'),
+ A('snake','Snake','sss-snake','साँप','साँ-प','saan-p','🐍','Snake','Sss sss!'),
+ A('lizard','Lizard','li-zard','छिपकली','छिप-क-ली','chhip-ka-lee','🦎','Lizard',null),
+ A('goanna','Goanna','go-ah-na','गोआना','गो-आ-ना','go-aa-naa','🦎','Goanna',null),
+ A('frilledlizard','Frilled Lizard','frill-d-li-zard','फ्रिल्ड छिपकली','फ्रिल्ड-छिप-क-ली','frilld-chhip-ka-lee','🦎','Frilled lizard',null),
+ A('bandicoot','Bandicoot','ban-dee-koot','बैंडीकूट','बैं-डी-कूट','ban-dee-koot','🐀','Bandicoot',null),
+ A('bilby','Bilby','bil-bee','बिल्बी','बिल-बी','bil-bee','🐰','Bilby',null),
+ A('numbat','Numbat','num-bat','नमबैट','नम-बैट','nam-bat','🐿️','Numbat',null),
+ A('quoll','Quoll','kwo-ll','क्वॉल','क्वॉ-ल','kwo-l','🐱','Quoll',null),
+ A('flyingfox','Flying Fox','fly-ing-fox','चमगादड़','चम-गा-दड़','cham-gaa-dad','🦇','Grey-headed flying fox',null),
+ A('ibis','Ibis','eye-bis','आइबिस','आइ-बिस','aai-bis','🐦','Australian white ibis',null),
+ A('brolga','Brolga','brol-ga','ब्रोल्गा','ब्रोल-गा','brol-gaa','🕊️','Brolga',null),
+ A('blackswan','Black Swan','black-swan','काला हंस','का-ला-हं-स','kaa-laa-han-s','🦢','Black swan',null),
+ A('lyrebird','Lyrebird','lie-er-bird','लायरबर्ड','लाय-र-बर्ड','laay-ar-bird','🐦','Superb lyrebird',null),
+ A('budgie','Budgie','bud-jee','बजी','ब-जी','ba-jee','🦜','Budgerigar','Chirp chirp!'),
+ A('seahorse','Seahorse','see-horse','सीहॉर्स','सी-हॉ-र्स','see-ho-rs','🐠','Seahorse',null),
+ A('octopus','Octopus','ok-to-pus','ऑक्टोपस','ऑक-टो-पस','ok-to-pus','🐙','Octopus',null),
+ A('jellyfish','Jellyfish','je-lee-fish','जेलीफिश','जे-ली-फिश','je-lee-fish','🪼','Jellyfish',null),
+ A('starfish','Starfish','star-fish','स्टारफिश','स्टार-फिश','staar-fish','⭐','Starfish',null),
+ A('crab','Crab','krr-crab','केकड़ा','के-क-ड़ा','ke-ka-daa','🦀','Crab',null),
+ A('stingray','Stingray','sting-ray','स्टिंगरे','स्टिंग-रे','sting-re','🐟','Stingray',null),
+ A('clownfish','Clownfish','klown-fish','क्लाउनफिश','क्ला-उन-फिश','klaa-un-fish','🐠','Clownfish',null),
+ A('cuttlefish','Cuttlefish','ku-tul-fish','कटलफिश','क-टल-फिश','ka-tal-fish','🦑','Cuttlefish',null),
+ A('treekangaroo','Tree Kangaroo','tree-kan-ga-roo','ट्री कंगारू','ट्री-कं-गा-रू','tree-kan-gaa-roo','🦘','Tree-kangaroo',null)
+);
+
+/* ---- First Words expansion (82 more → 100 total) ---- */
+WORDS.push(
+ /* body */
+ B('eyes','Eyes','eye-z','आँख','आँ-ख','aan-kh','👀','Eye',null),
+ B('nose','Nose','no-z','नाक','ना-क','naa-k','👃','Human nose',null),
+ B('mouth','Mouth','mao-th','मुँह','मुँ-ह','mun-h','👄','Mouth',null),
+ B('ears','Ears','ee-rz','कान','का-न','kaa-n','👂','Ear',null),
+ B('hair','Hair','hey-r','बाल','बा-ल','baa-l','💇','Hair',null),
+ B('hands','Hands','han-dz','हाथ','हा-थ','haa-th','🙌','Hand',null),
+ B('feet','Feet','fee-t','पैर','पै-र','pai-r','🦶','Foot',null),
+ B('tummy','Tummy','tuh-mee','पेट','पे-ट','pe-t','🤗','Abdomen',null),
+ B('teeth','Teeth','tee-th','दाँत','दाँ-त','daan-t','🦷','Tooth',null),
+ /* food */
+ B('roti','Roti','ro-tee','रोटी','रो-टी','ro-tee','🫓','Roti',null),
+ B('rice','Rice','rye-s','चावल','चा-वल','chaa-val','🍚','Rice',null),
+ B('egg','Egg','eh-g','अंडा','अं-डा','an-daa','🥚','Egg',null),
+ B('mango','Mango','man-go','आम','आ-म','aa-m','🥭','Mango',null),
+ B('orange','Orange','o-ranj','संतरा','सं-त-रा','san-ta-raa','🍊','Orange (fruit)',null),
+ B('grapes','Grapes','gray-ps','अंगूर','अं-गू-र','an-goo-r','🍇','Grape',null),
+ B('biscuit','Biscuit','bis-kit','बिस्कुट','बिस-कुट','bis-kut','🍪','Biscuit',null),
+ B('juice','Juice','joo-s','जूस','जू-स','joo-s','🧃','Juice',null),
+ B('bread','Bread','breh-d','ब्रेड','ब्रे-ड','bre-d','🍞','Bread',null),
+ B('tomato','Tomato','to-may-to','टमाटर','ट-मा-टर','ta-maa-tar','🍅','Tomato',null),
+ B('potato','Potato','po-tay-to','आलू','आ-लू','aa-loo','🥔','Potato',null),
+ B('carrot','Carrot','ka-rot','गाजर','गा-जर','gaa-jar','🥕','Carrot',null),
+ B('icecream','Ice Cream','ice-kreem','आइसक्रीम','आइस-क्रीम','aais-kreem','🍦','Ice cream',null),
+ /* animals */
+ B('elephant','Elephant','eh-le-fant','हाथी','हा-थी','haa-thee','🐘','Elephant','Toot toooot!'),
+ B('lion','Lion','lie-on','शेर','शे-र','she-r','🦁','Lion','Roarrr!'),
+ B('monkey','Monkey','mun-kee','बंदर','बं-दर','ban-dar','🐵','Monkey','Ooh ooh aah aah!'),
+ B('horse','Horse','hor-s','घोड़ा','घो-ड़ा','gho-daa','🐴','Horse','Neigh neigh!'),
+ B('goat','Goat','go-t','बकरी','ब-क-री','ba-ka-ree','🐐','Goat','Maa maa!'),
+ B('sheep','Sheep','shee-p','भेड़','भे-ड़','bhe-d','🐑','Sheep','Baa baa!'),
+ B('hen','Hen','heh-n','मुर्गी','मुर-गी','mur-gee','🐔','Chicken','Cluck cluck!'),
+ B('rabbit','Rabbit','ra-bit','खरगोश','खर-गो-श','khar-go-sh','🐰','Rabbit',null),
+ B('tiger','Tiger','tie-ger','बाघ','बा-घ','baa-gh','🐯','Tiger','Roarrr!'),
+ B('bear','Bear','beh-r','भालू','भा-लू','bhaa-loo','🐻','Bear','Grrrr!'),
+ B('pig','Pig','pih-g','सूअर','सू-अर','soo-ar','🐷','Pig','Oink oink!'),
+ B('mouse','Mouse','mao-s','चूहा','चू-हा','choo-haa','🐭','Mouse','Squeak squeak!'),
+ B('butterfly','Butterfly','buh-ter-fly','तितली','तित-ली','tit-lee','🦋','Butterfly',null),
+ B('bee','Bee','bee','मधुमक्खी','मधु-मक्खी','madhu-makkhee','🐝','Bee','Buzz buzz!'),
+ /* vehicles */
+ B('bus','Bus','buh-s','बस','ब-स','ba-s','🚌','Bus',null),
+ B('train','Train','tray-n','रेल','रे-ल','re-l','🚂','Train','Choo choo!'),
+ B('plane','Plane','play-n','जहाज','ज-हाज','ja-haaj','✈️','Airplane','Zoooom!'),
+ B('boat','Boat','bo-t','नाव','ना-व','naa-v','⛵','Boat',null),
+ B('bike','Bike','by-k','साइकिल','साइ-कि-ल','saai-ki-l','🚲','Bicycle',null),
+ /* objects */
+ B('spoon','Spoon','spoo-n','चम्मच','चम-मच','cham-mach','🥄','Spoon',null),
+ B('cup','Cup','kuh-p','कप','क-प','ka-p','🥤','Cup',null),
+ B('plate','Plate','play-t','थाली','था-ली','thaa-lee','🍽️','Plate (dishware)',null),
+ B('bottle','Bottle','bo-tul','बोतल','बो-तल','bo-tal','🍼','Bottle',null),
+ B('chair','Chair','chey-r','कुर्सी','कुर-सी','kur-see','🪑','Chair',null),
+ B('table','Table','tay-bul','मेज़','मे-ज़','me-z','🪑','Table (furniture)',null),
+ B('bed','Bed','beh-d','बिस्तर','बिस-तर','bis-tar','🛏️','Bed',null),
+ B('door','Door','do-r','दरवाज़ा','दर-वा-ज़ा','dar-vaa-zaa','🚪','Door',null),
+ B('book','Book','buh-k','किताब','कि-ता-ब','ki-taa-b','📖','Book',null),
+ B('shoe','Shoe','shoo','जूता','जू-ता','joo-taa','👟','Shoe',null),
+ B('socks','Socks','so-ks','मोज़े','मो-ज़े','mo-ze','🧦','Sock',null),
+ B('hat','Hat','ha-t','टोपी','टो-पी','to-pee','👒','Hat',null),
+ B('bag','Bag','ba-g','बस्ता','बस-ता','bas-taa','🎒','Bag',null),
+ B('key','Key','kee','चाबी','चा-बी','chaa-bee','🔑','Key',null),
+ B('phone','Phone','fo-n','फ़ोन','फ़ो-न','fo-n','📱','Smartphone',null),
+ B('light','Light','lie-t','बत्ती','बत-ती','bat-tee','💡','Electric light',null),
+ B('fan','Fan','fa-n','पंखा','पं-खा','pan-khaa','🌀','Ceiling fan',null),
+ B('clock','Clock','klo-k','घड़ी','घ-ड़ी','gha-dee','⏰','Clock',null),
+ B('brush','Brush','bruh-sh','ब्रश','ब्र-श','bra-sh','🪥','Toothbrush',null),
+ B('soap','Soap','so-p','साबुन','सा-बुन','saa-bun','🧼','Soap',null),
+ /* toys */
+ B('teddy','Teddy','teh-dee','टेडी','टे-डी','te-dee','🧸','Teddy bear',null),
+ B('doll','Doll','do-ll','गुड़िया','गु-ड़ि-या','gu-di-yaa','🪆','Doll',null),
+ B('balloon','Balloon','ba-loon','गुब्बारा','गुब-बा-रा','gub-baa-raa','🎈','Balloon',null),
+ B('swing','Swing','swih-ng','झूला','झू-ला','jhoo-laa','🎠','Swing (seat)',null),
+ B('drum','Drum','druh-m','ढोल','ढो-ल','dho-l','🥁','Drum','Dhum dhum!'),
+ /* nature */
+ B('tree','Tree','tree','पेड़','पे-ड़','pe-d','🌳','Tree',null),
+ B('leaf','Leaf','lee-f','पत्ता','पत-ता','pat-taa','🍃','Leaf',null),
+ B('rain','Rain','ray-n','बारिश','बा-रि-श','baa-ri-sh','🌧️','Rain','Pitter patter!'),
+ B('cloud','Cloud','klao-d','बादल','बा-दल','baa-dal','☁️','Cloud',null),
+ B('star','Star','staa-r','तारा','ता-रा','taa-raa','⭐','Star',null),
+ B('fire','Fire','fie-er','आग','आ-ग','aa-g','🔥','Fire',null),
+ /* actions & social (emoji cards) */
+ B('eat','Eat','ee-t','खाना','खा-ना','khaa-naa','😋',null,null),
+ B('drink','Drink','drih-nk','पीना','पी-ना','pee-naa','🥛',null,null),
+ B('sleep','Sleep','slee-p','सोना','सो-ना','so-naa','😴',null,null),
+ B('sit','Sit','sih-t','बैठो','बै-ठो','bai-tho','🧘',null,null),
+ B('run','Run','ruh-n','दौड़ो','दौ-ड़ो','dau-do','🏃',null,null),
+ B('jump','Jump','juh-mp','कूदो','कू-दो','koo-do','🤸',null,null),
+ B('clap','Clap','kla-p','ताली','ता-ली','taa-lee','👏',null,null),
+ B('hug','Hug','huh-g','झप्पी','झप-पी','jhap-pee','🤗',null,null),
+ B('bye','Bye-bye','bye-bye','बाय','बा-य','baa-ya','👋',null,null),
+ B('yes','Yes','yeh-s','हाँ','हाँ','haan','👍',null,null),
+ B('no','No','no','नहीं','न-हीं','na-heen','🙅',null,null),
+ B('more','More','mo-r','और','औ-र','au-r','🙌',null,null)
+);
+
+/* ---- Deck state ---- */
+let DECK = localStorage.getItem('lt_deck') || 'basic';
+const deckWords = () => WORDS.filter(w=>w.deck===DECK);
+document.querySelectorAll('.deckBtn').forEach(b=>{
+  b.classList.toggle('on', b.dataset.deck===DECK);
+  b.onclick=()=>{
+    DECK=b.dataset.deck; localStorage.setItem('lt_deck',DECK);
+    document.querySelectorAll('.deckBtn').forEach(x=>x.classList.toggle('on', x.dataset.deck===DECK));
+    cardIdx=0; speechSynthesis.cancel();
+    renderCard(); renderSounds();
+    if(document.getElementById('scr-find').classList.contains('active')) newRound(false);
+  };
+});
+
+/* ---- Resolve 'wiki:Title' images via one batched Wikipedia API call (cached) ---- */
+async function resolveWikiImages(){
+  const need = WORDS.filter(w=>typeof w.img==='string' && w.img.startsWith('wiki:'));
+  if(!need.length) return;
+  const cache = JSON.parse(localStorage.getItem('lt_wimg')||'{}');
+  const missing = need.filter(w=>!cache[w.img]);
+  if(missing.length){
+    try{
+      for(let i=0; i<missing.length; i+=50){           /* API limit: 50 titles/request */
+        const chunk = missing.slice(i, i+50);
+        const titles = chunk.map(w=>w.img.slice(5)).join('|');
+        const r = await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1'
+          + '&prop=pageimages&piprop=thumbnail&pithumbsize=640&titles=' + encodeURIComponent(titles));
+        const j = await r.json();
+        const norm={}, redir={}, byTitle={};
+        ((j.query||{}).normalized||[]).forEach(n=>norm[n.from]=n.to);
+        ((j.query||{}).redirects||[]).forEach(n=>redir[n.from]=n.to);
+        Object.values((j.query||{}).pages||{}).forEach(p=>{ if(p.thumbnail) byTitle[p.title]=p.thumbnail.source; });
+        chunk.forEach(w=>{
+          let t=w.img.slice(5).replace(/_/g,' ');
+          t=norm[t]||t; t=redir[t]||t;
+          if(byTitle[t]) cache[w.img]=byTitle[t];
+        });
+      }
+      localStorage.setItem('lt_wimg', JSON.stringify(cache));
+    }catch(e){ /* offline: emoji fallback */ }
+  }
+  need.forEach(w=>{ if(cache[w.img]) w.img = cache[w.img]; });
+  renderCard();
+  if(document.getElementById('scr-find').classList.contains('active')) newRound(false);
+}
+
+const PRAISE = [['Yay! ','शाबाश!'],['Wow! ','वाह!'],['Great job! ','बहुत बढ़िया!'],['Super! ','शाबाश!']];
+
+/* ================= STORAGE (IndexedDB for blobs) ================= */
+let db;
+const dbReady = new Promise(res=>{
+  const rq = indexedDB.open('littleTalker',1);
+  rq.onupgradeneeded = e => e.target.result.createObjectStore('media');
+  rq.onsuccess = e => { db = e.target.result; res(); };
+  rq.onerror = () => res();
+});
+const idbPut = (k,v)=> new Promise(r=>{ if(!db)return r(); const t=db.transaction('media','readwrite'); t.objectStore('media').put(v,k); t.oncomplete=r; });
+const idbGet = k => new Promise(r=>{ if(!db)return r(null); const q=db.transaction('media').objectStore('media').get(k); q.onsuccess=()=>r(q.result||null); q.onerror=()=>r(null); });
+const idbDel = k => new Promise(r=>{ if(!db)return r(); const t=db.transaction('media','readwrite'); t.objectStore('media').delete(k); t.oncomplete=r; });
+
+const customPhoto = {}; // word id -> objectURL
+const hasVoice = {};    // word id -> true
+
+/* Real toddler face: your child's photo > built-in real photo (Wikimedia Commons,
+   'An Indian baby.jpg', free license) > cartoon fallback if offline */
+const DEFAULT_FACE = 'https://upload.wikimedia.org/wikipedia/commons/3/3e/An_Indian_baby.jpg';
+const DEFAULT_MOUTH = {x:47, y:71, w:16};   /* w = lip width as % of face box */
+let faceURL = null;      // custom photo objectURL
+let faceBroken = false;  // default photo failed to load (offline)
+let mouthPos = JSON.parse(localStorage.getItem('lt_mouthpos2')||'null') || {...DEFAULT_MOUTH};
+if(!mouthPos.w) mouthPos = {...DEFAULT_MOUTH};
+/* photo fit inside the round frame: s = zoom, x/y = pan offset (%) */
+let FIT = JSON.parse(localStorage.getItem('lt_facefit')||'null') || {s:1, x:0, y:0};
+const activeFace = () => faceURL || (faceBroken ? null : DEFAULT_FACE);
+window.__faceErr = function(){
+  faceBroken = true;
+  renderCard();
+  const pf=document.getElementById('promptFace');
+  if(pf && pf.innerHTML) pf.innerHTML = faceHTML(64);
+};
+
+/* ================= LANGUAGE (one at a time) ================= */
+let LANG = localStorage.getItem('lt_lang') || 'en';
+const wordText = w => LANG==='hi' && w.hi ? w.hi : w.en;
+const wordLang = w => LANG==='hi' && w.hi ? 'hi-IN' : 'en-US';
+function updateLangBtn(){
+  document.getElementById('langBtn').textContent = LANG==='hi' ? '🌐 हिंदी' : '🌐 English';
+}
+document.getElementById('langBtn').onclick = ()=>{
+  LANG = LANG==='hi' ? 'en' : 'hi';
+  localStorage.setItem('lt_lang',LANG);
+  updateLangBtn();
+  speechSynthesis.cancel();
+  renderCard(); renderSounds();
+  if(document.getElementById('scr-find').classList.contains('active')) newRound(false);
+};
+
+/* ================= SPEED (therapist-style slow speech) ================= */
+let SPEED = localStorage.getItem('lt_speed') || 'normal';
+const ttsRate = () => SPEED==='slow' ? 0.5 : 0.78;
+const recRate = () => SPEED==='slow' ? 0.7 : 1;
+const visMs   = () => SPEED==='slow' ? 280 : 140;
+document.querySelectorAll('.spdBtn').forEach(b=>{
+  if(b.dataset.spd===SPEED) b.classList.add('on'); else b.classList.remove('on');
+  b.onclick=()=>{
+    SPEED=b.dataset.spd; localStorage.setItem('lt_speed',SPEED);
+    document.querySelectorAll('.spdBtn').forEach(x=>x.classList.toggle('on', x.dataset.spd===SPEED));
+  };
+});
+
+/* ================= SPEECH ================= */
+let voices = [];
+function loadVoices(){ voices = speechSynthesis.getVoices(); }
+loadVoices(); speechSynthesis.onvoiceschanged = loadVoices;
+function pickVoice(lang){
+  return voices.find(v=>v.lang===lang) || voices.find(v=>v.lang && v.lang.startsWith(lang.split('-')[0])) || null;
+}
+function tts(text, lang='en-US', rate=0.78){
+  return new Promise(res=>{
+    if(!('speechSynthesis' in window) || !text) return res();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = rate; u.pitch = 1.15;
+    const v = pickVoice(lang); if(v) u.voice = v;
+    u.onend = res; u.onerror = res;
+    speechSynthesis.speak(u);
+  });
+}
+const pause = ms => new Promise(r=>setTimeout(r,ms));
+const prefVoice = () => document.getElementById('prefVoice').checked;
+
+/* ================= FACE (cartoon SVG or real photo) ================= */
+/* Mouth drawn in shared coords: x 74..126, y 130..168 */
+function mouthMarkup(){
+  return `<rect class="mTeeth" x="84" y="139" width="32" height="7" rx="3" fill="#fff" visibility="hidden"/>
+    <path class="mPath" d="M80,146 Q100,156 120,146 Q100,151 80,146" fill="#c0392b" stroke="#8e2438" stroke-width="1.5"/>
+    <ellipse class="mTongue" cx="100" cy="155" rx="11" ry="6" fill="#ff8a9a" visibility="hidden"/>`;
+}
+function faceHTML(size=110){
+  const url = activeFace();
+  if(url){
+    /* overlay viewBox is 56 units wide, lips span ~46 → scale so drawn lips = w% of face */
+    const ow = Math.round(size*(mouthPos.w||16)/100 * 1.22);
+    return `<div class="faceBox talkFace" style="width:${size}px;height:${size}px">
+      <img src="${url}" alt="face" style="transform:translate(${FIT.x}%,${FIT.y}%) scale(${FIT.s})"
+           onerror="window.__faceErr&&window.__faceErr()">
+      <svg class="mouthOverlay" style="left:${mouthPos.x}%;top:${mouthPos.y}%;width:${ow}px" viewBox="72 128 56 44">${mouthMarkup()}</svg>
+    </div>`;
+  }
+  return `<svg class="talkFace" viewBox="0 0 200 200" width="${size}" height="${size}" aria-hidden="true">
+    <ellipse cx="24" cy="108" rx="12" ry="16" fill="#ffdfc4"/>
+    <ellipse cx="176" cy="108" rx="12" ry="16" fill="#ffdfc4"/>
+    <circle cx="100" cy="105" r="78" fill="#ffdfc4"/>
+    <path d="M38,78 Q54,20 100,22 Q146,20 162,78 Q140,44 100,46 Q60,44 38,78" fill="#5b3a1e"/>
+    <path d="M94,28 Q98,8 112,14 Q102,18 104,30" fill="#5b3a1e"/>
+    <circle cx="68" cy="128" r="10" fill="#ffb3ba" opacity=".55"/>
+    <circle cx="132" cy="128" r="10" fill="#ffb3ba" opacity=".55"/>
+    <path d="M58,80 Q70,73 82,80" stroke="#5b3a1e" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M118,80 Q130,73 142,80" stroke="#5b3a1e" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <ellipse class="eye" cx="72" cy="97" rx="9" ry="12" fill="#3b2314"/>
+    <ellipse class="eye" cx="128" cy="97" rx="9" ry="12" fill="#3b2314"/>
+    <circle cx="75" cy="93" r="3" fill="#fff"/>
+    <circle cx="131" cy="93" r="3" fill="#fff"/>
+    <ellipse cx="100" cy="118" rx="7" ry="5" fill="#f4b990"/>
+    ${mouthMarkup()}
+  </svg>`;
+}
+
+/* ================= LIP-SYNC ENGINE ================= */
+const MOUTHS = {
+  rest:{d:'M80,146 Q100,156 120,146 Q100,151 80,146'},
+  M:  {d:'M82,147 Q100,144 118,147 Q100,151 82,147'},
+  A:  {d:'M78,138 Q100,131 122,138 Q123,162 100,166 Q77,162 78,138', tongue:true},
+  E:  {d:'M74,141 Q100,136 126,141 Q100,157 74,141', teeth:true},
+  O:  {d:'M100,136 a12,14 0 1,0 0.1,0'},
+  U:  {d:'M100,141 a7,8 0 1,0 0.1,0'},
+  C:  {d:'M84,141 Q100,137 116,141 Q100,152 84,141'},
+  F:  {d:'M76,142 Q100,139 124,142 Q100,152 76,142', teeth:true},
+  L:  {d:'M80,139 Q100,134 120,139 Q119,160 100,163 Q81,160 80,139', tongue:true},
+};
+function applyMouth(d, teeth, tongue){
+  document.querySelectorAll('.talkFace').forEach(f=>{
+    const p=f.querySelector('.mPath'); if(!p) return;
+    p.setAttribute('d', d);
+    f.querySelector('.mTeeth').setAttribute('visibility', teeth?'visible':'hidden');
+    f.querySelector('.mTongue').setAttribute('visibility', tongue?'visible':'hidden');
+  });
+}
+function setMouth(shape){
+  const m = MOUTHS[shape] || MOUTHS.rest;
+  applyMouth(m.d, m.teeth, m.tongue);
+}
+/* Parametric open amount 0..1 — used for realtime audio-driven sync */
+function setMouthOpen(t){
+  t = Math.max(0, Math.min(1, t));
+  const d = `M78,${(146-8*t).toFixed(1)} Q100,${(152-20*t).toFixed(1)} 122,${(146-8*t).toFixed(1)}`
+          + ` Q${(122+t).toFixed(1)},${(148+14*t).toFixed(1)} 100,${(150+17*t).toFixed(1)}`
+          + ` Q${(78-t).toFixed(1)},${(148+14*t).toFixed(1)} 78,${(146-8*t).toFixed(1)}`;
+  applyMouth(d, false, t>0.65);
+}
+function visemesFor(word){
+  const seq=[];
+  for(const ch of (word||'').toLowerCase()){
+    let v=null;
+    if(ch==='a') v='A';
+    else if('eiy'.includes(ch)) v='E';
+    else if(ch==='o') v='O';
+    else if('uw'.includes(ch)) v='U';
+    else if('mbp'.includes(ch)) v='M';
+    else if('fv'.includes(ch)) v='F';
+    else if(ch==='l') v='L';
+    else if(/[a-z]/.test(ch)) v='C';
+    if(v && seq[seq.length-1]!==v) seq.push(v);
+  }
+  if(!seq.length) seq.push('A','C','A');
+  seq.push('rest');
+  return seq;
+}
+let mouthTimers=[];
+function clearMouthTimers(){ mouthTimers.forEach(clearTimeout); mouthTimers=[]; }
+function animateMouth(word, dur){
+  clearMouthTimers();
+  const seq = visemesFor(word);
+  const step = Math.max(100, dur/seq.length);
+  seq.forEach((v,i)=> mouthTimers.push(setTimeout(()=>setMouth(v), i*step)));
+}
+
+/* Realtime: mouth follows actual loudness of recorded audio */
+let audioCtx=null;
+function playBlobWithLips(blob, rate=1){
+  return new Promise(res=>{
+    const a = new Audio(URL.createObjectURL(blob));
+    try{ a.playbackRate=rate; a.preservesPitch=true; a.mozPreservesPitch=true; }catch(e){}
+    let raf=null;
+    const finish=()=>{ if(raf)cancelAnimationFrame(raf); setMouth('rest'); res(); };
+    try{
+      audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state==='suspended') audioCtx.resume();
+      const src = audioCtx.createMediaElementSource(a);
+      const an = audioCtx.createAnalyser(); an.fftSize=512;
+      src.connect(an); an.connect(audioCtx.destination);
+      const data = new Uint8Array(an.fftSize);
+      let smooth=0;
+      const loop=()=>{
+        an.getByteTimeDomainData(data);
+        let sum=0;
+        for(let i=0;i<data.length;i++){ const d=(data[i]-128)/128; sum+=d*d; }
+        const rms = Math.sqrt(sum/data.length);
+        smooth = smooth*0.6 + Math.min(1, rms*9)*0.4;
+        setMouthOpen(smooth);
+        raf = requestAnimationFrame(loop);
+      };
+      loop();
+    }catch(e){ animateMouth('aba', 900); }
+    a.onended = finish; a.onerror = finish;
+    a.play().catch(finish);
+  });
+}
+function playBlob(blob){ // simple play, no lips (parent panel preview)
+  return new Promise(res=>{
+    const a = new Audio(URL.createObjectURL(blob));
+    a.onended=res; a.onerror=res; a.play().catch(res);
+  });
+}
+
+/* ================= SAY A WORD (with lip-sync) ================= */
+async function speakWithFace(w){
+  clearMouthTimers();
+  const visSrc = LANG==='hi' ? (w.hiR || w.en) : w.en;
+  if(prefVoice() && hasVoice[w.id]){
+    const b = await idbGet('voice:'+w.id);
+    if(b){ await playBlobWithLips(b, recRate()); return; }
+  }
+  const text = wordText(w);
+  const dur = Math.max(750, visSrc.length*visMs());
+  animateMouth(visSrc, dur);
+  await tts(text, wordLang(w), ttsRate());
+  clearMouthTimers(); setMouth('rest');
+}
+async function sayWord(w, twice=true){
+  speechSynthesis.cancel();
+  await speakWithFace(w);
+  if(twice){ await pause(320); await speakWithFace(w); }
+}
+
+/* ================= TEACH MODE (therapist sequence) =================
+   1. Each syllable, very slow, big mouth shapes: "Ma …  ma …"
+   2. Whole word slow, then whole word normal (3 models total)
+   3. Expectant pause: "Your turn!" — listens, celebrates ANY sound */
+let teaching=false;
+async function teachWord(w){
+  if(teaching) return;
+  teaching=true;
+  try{
+    speechSynthesis.cancel(); clearMouthTimers();
+    const useHi = LANG==='hi' && w.hi && w.tHi;
+    const t = useHi ? w.tHi : w.t;
+    const lang = useHi ? 'hi-IN' : 'en-US';
+    const sylls = t.say.split('-');
+    const visS  = (useHi ? (t.vis||t.say) : t.say).split('-');
+    for(let i=0;i<sylls.length;i++){
+      animateMouth(visS[i]||'a', 850);
+      await tts(sylls[i], lang, 0.45);
+      clearMouthTimers(); setMouth('rest');
+      await pause(650);
+    }
+    await pause(250);
+    const visSrc = LANG==='hi' ? (w.hiR||w.en) : w.en;
+    animateMouth(visSrc, Math.max(1200, visSrc.length*260));
+    await tts(wordText(w), lang, 0.5);
+    clearMouthTimers(); setMouth('rest');
+    await pause(450);
+    animateMouth(visSrc, Math.max(750, visSrc.length*140));
+    await tts(wordText(w), lang, 0.85);
+    clearMouthTimers(); setMouth('rest');
+    await pause(350);
+    await tts(LANG==='hi' ? 'अब तुम बोलो!' : 'Your turn!', LANG==='hi'?'hi-IN':'en-US', 0.9);
+    await listenForAttempt();
+  } finally { teaching=false; }
+}
+
+/* Expectant pause: reward ANY vocalization (core SLP technique) */
+async function listenForAttempt(){
+  const yt=document.getElementById('yourTurn');
+  yt.textContent = LANG==='hi' ? '🎤 अब तुम बोलो!' : '🎤 Your turn!';
+  yt.style.display='block';
+  let granted=false;
+  try{ const st=await navigator.permissions.query({name:'microphone'}); granted=(st.state==='granted'); }catch(e){}
+  if(!granted){ await pause(5000); yt.style.display='none'; return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    const src=audioCtx.createMediaStreamSource(stream);
+    const an=audioCtx.createAnalyser(); an.fftSize=512; src.connect(an);
+    const data=new Uint8Array(an.fftSize);
+    const heard = await new Promise(res=>{
+      const t0=Date.now();
+      const iv=setInterval(()=>{
+        an.getByteTimeDomainData(data);
+        let s=0; for(let i=0;i<data.length;i++){ const d=(data[i]-128)/128; s+=d*d; }
+        if(Math.sqrt(s/data.length)>0.06){ clearInterval(iv); res(true); }
+        else if(Date.now()-t0>6500){ clearInterval(iv); res(false); }
+      },100);
+    });
+    stream.getTracks().forEach(tr=>tr.stop());
+    yt.style.display='none';
+    if(heard){
+      chime(true); confetti();
+      showPraise(LANG==='hi' ? 'वाह! 👏' : 'You talked! 👏');
+      await tts(LANG==='hi' ? 'वाह! बहुत बढ़िया!' : 'Yay! Good talking!', LANG==='hi'?'hi-IN':'en-US', 0.9);
+    }
+  }catch(e){ await pause(4000); yt.style.display='none'; }
+}
+document.getElementById('teachBtn').onclick = ()=>{ const w=deckWords()[cardIdx]; danceCard(w); teachWord(w); };
+
+/* ================= UI HELPERS ================= */
+function picHTML(w, cls='cardPic'){
+  const raw = (w.img && String(w.img).startsWith('wiki:')) ? null : w.img;
+  const url = customPhoto[w.id] || raw;
+  const em = `<div class="bigEmoji">${w.emoji}</div>`;
+  if(!url) return `<div class="${cls}">${em}</div>`;
+  return `<div class="${cls}"><img src="${url}" alt="${w.en}" loading="lazy"
+          onerror="this.parentNode.innerHTML='<div class=&quot;bigEmoji&quot;>${w.emoji}</div>'"></div>`;
+}
+function confetti(){
+  for(let i=0;i<22;i++){
+    const d = document.createElement('div');
+    d.className='confetti';
+    d.textContent=['🎉','⭐','🌈','💜','🎈'][i%5];
+    d.style.left = Math.random()*100+'vw';
+    d.style.animationDuration = (1+Math.random()*1.2)+'s';
+    document.body.appendChild(d);
+    setTimeout(()=>d.remove(),2400);
+  }
+}
+function showPraise(txt){
+  const p = document.getElementById('praise');
+  p.textContent = txt; p.style.display='block';
+  setTimeout(()=>p.style.display='none',1400);
+}
+/* ---- Object dance: each thing moves like itself ---- */
+const ANIM = {
+  bounce:['ball','kangaroo','wallaby','frog','treekangaroo','quokka'],
+  fly:['bird','duck','kookaburra','cockatoo','galah','lorikeet','magpie','pelican','ibis','brolga','lyrebird','budgie','blackswan','flyingfox'],
+  swim:['fish','dolphin','whale','shark','seal','penguin','turtle','platypus','stingray','clownfish','cuttlefish','octopus','jellyfish','seahorse','starfish','crab'],
+  drive:['car'],
+  pulse:['sun','moon','flower','apple','banana','milk','water'],
+};
+function animFor(w){ for(const k in ANIM) if(ANIM[k].includes(w.id)) return k; return 'wiggle'; }
+const ANIM_CLASSES=['anim-bounce','anim-wiggle','anim-fly','anim-swim','anim-drive','anim-pulse'];
+function danceObject(container, w){
+  if(!container||!w) return;
+  container.classList.remove(...ANIM_CLASSES);
+  void container.offsetWidth;
+  container.classList.add('anim-'+animFor(w));
+  setTimeout(()=>container.classList.remove(...ANIM_CLASSES), 1400);
+}
+function danceCard(w){ danceObject(document.querySelector('#flashcard .cardPic'), w); }
+
+function chime(good=true){
+  try{
+    const ctx = chime.ctx || (chime.ctx = new (window.AudioContext||window.webkitAudioContext)());
+    const notes = good ? [523,659,784,1047] : [220,180];
+    notes.forEach((f,i)=>{
+      const o=ctx.createOscillator(), g=ctx.createGain();
+      o.frequency.value=f; o.type='sine'; o.connect(g); g.connect(ctx.destination);
+      const t=ctx.currentTime + i*0.12;
+      g.gain.setValueAtTime(0.001,t); g.gain.exponentialRampToValueAtTime(0.25,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.001,t+0.25);
+      o.start(t); o.stop(t+0.3);
+    });
+  }catch(e){}
+}
+
+/* ================= FLASHCARDS ================= */
+let cardIdx = 0;
+function renderCard(){
+  const list = deckWords();
+  if(cardIdx>=list.length) cardIdx=0;
+  const w = list[cardIdx];
+  const fc = document.getElementById('flashcard');
+  const big = LANG==='hi' && w.hi ? w.hi : w.en;
+  const sub = LANG==='hi' && w.hi ? w.hiR : '';
+  fc.innerHTML = picHTML(w) +
+    `<div class="cardRow">${faceHTML(110)}<div style="text-align:center">
+       <div class="cardWord">${big}</div>
+       ${sub?`<div class="cardHindi">${sub}</div>`:''}
+     </div></div>
+     <div class="tapHint">👆 Tap — hear it & watch my lips!</div>`;
+  const t = (LANG==='hi' && w.hi && w.tHi) ? w.tHi : w.t;
+  document.getElementById('teachBtn').textContent = `🎓 Teach: ${t.show}`;
+  document.getElementById('dots').textContent =
+    `${cardIdx+1} / ${list.length}`;
+}
+document.getElementById('flashcard').addEventListener('click', ()=>{
+  const fc = document.getElementById('flashcard');
+  fc.classList.remove('bounce'); void fc.offsetWidth; fc.classList.add('bounce');
+  const w = deckWords()[cardIdx];
+  danceCard(w);
+  sayWord(w);
+});
+document.getElementById('prevBtn').onclick = ()=>{ const n=deckWords().length; cardIdx=(cardIdx-1+n)%n; renderCard(); const w=deckWords()[cardIdx]; danceCard(w); sayWord(w,false); };
+document.getElementById('nextBtn').onclick = ()=>{ const n=deckWords().length; cardIdx=(cardIdx+1)%n; renderCard(); const w=deckWords()[cardIdx]; danceCard(w); sayWord(w,false); };
+
+/* ================= FIND GAME ================= */
+let target=null, roundLock=false, correctCount = +(localStorage.getItem('lt_stars')||0);
+document.getElementById('starCount').textContent = correctCount;
+
+function newRound(speakIt=true){
+  roundLock=false;
+  document.getElementById('promptFace').innerHTML = faceHTML(64);
+  const pool = [...deckWords()];
+  const nChoices = correctCount>=10 ? 3 : 2;
+  const picks=[];
+  while(picks.length<nChoices){
+    picks.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  }
+  target = picks[Math.floor(Math.random()*picks.length)];
+  document.getElementById('promptText').textContent =
+    LANG==='hi' ? `${target.hi||target.en} कहाँ है?` : `Where is the ${target.en}?`;
+  const box=document.getElementById('choices');
+  box.innerHTML='';
+  picks.forEach(w=>{
+    const d=document.createElement('div');
+    d.className='choice';
+    d.innerHTML = (customPhoto[w.id]||w.img)
+      ? `<img src="${customPhoto[w.id]||w.img}" alt="${w.en}" onerror="this.outerHTML='<div class=&quot;bigEmoji&quot;>${w.emoji}</div>'">`
+      : `<div class="bigEmoji">${w.emoji}</div>`;
+    d.onclick = ()=>choose(d,w);
+    box.appendChild(d);
+  });
+  if(speakIt) askPrompt();
+}
+async function askPrompt(){
+  speechSynthesis.cancel();
+  const visSrc = LANG==='hi' ? (target.hiR||target.en) : target.en;
+  animateMouth('we e '+visSrc, 1400);
+  if(LANG==='hi') await tts(`${target.hi||target.en} कहाँ है?`,'hi-IN');
+  else await tts(`Where is the ${target.en}?`);
+  clearMouthTimers(); setMouth('rest');
+}
+async function choose(el,w){
+  if(roundLock) return;
+  if(w.id===target.id){
+    roundLock=true;
+    el.classList.add('right');
+    danceObject(el, w);
+    chime(true); confetti();
+    correctCount++; localStorage.setItem('lt_stars',correctCount);
+    document.getElementById('starCount').textContent=correctCount;
+    const pr=PRAISE[Math.floor(Math.random()*PRAISE.length)];
+    if(LANG==='hi'){
+      showPraise(pr[1]+' '+(w.hi||w.en)+'!');
+      await tts(pr[1]+' '+(w.hi||w.en)+'!','hi-IN');
+    } else {
+      showPraise(pr[0]+w.en+'!');
+      await tts(pr[0]+w.en+'!');
+    }
+    await pause(500);
+    newRound();
+  } else {
+    el.classList.add('wrong'); chime(false);
+    if(LANG==='hi') await tts('फिर से कोशिश करो!','hi-IN');
+    else await tts('Try again!');
+    el.classList.remove('wrong');
+  }
+}
+document.getElementById('hearBtn').onclick = askPrompt;
+
+/* ================= SAY IT! (voice inflates & pops the balloon) ================= */
+let sayW=null, sayStream=null, sayRAF=null, sayFill=0, sayPopping=false, sayIdleTimer=null, sayTaps=0;
+function pickSayWord(){
+  const pool = deckWords();
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+const BALLOON_COLORS = [['#ff8fb3','#f43f7a'],['#93c5fd','#3b82f6'],['#fde68a','#f59e0b'],
+                        ['#a7f3d0','#10b981'],['#ddd6fe','#8b5cf6'],['#fdba74','#ea580c']];
+async function newSayRound(){
+  sayW = pickSayWord(); sayFill=0; sayPopping=false;
+  const c = BALLOON_COLORS[Math.floor(Math.random()*BALLOON_COLORS.length)];
+  const bEl = document.getElementById('balloon');
+  bEl.style.setProperty('--b1', c[0]); bEl.style.setProperty('--b2', c[1]);
+  document.getElementById('sayFace').innerHTML = faceHTML(60);
+  document.getElementById('sayWordTxt').textContent = wordText(sayW);
+  const raw = (sayW.img && !String(sayW.img).startsWith('wiki:')) ? sayW.img : null;
+  const url = customPhoto[sayW.id] || raw;
+  document.getElementById('balloonInner').innerHTML = url ? `<img src="${url}" onerror="this.outerHTML='${sayW.emoji}'">` : sayW.emoji;
+  const b=document.getElementById('balloon');
+  b.classList.remove('pop'); b.style.transform='scale(1)';
+  updateMicUI(0);
+  await modelSayWord();
+  armIdleTimer();
+}
+async function modelSayWord(){
+  speechSynthesis.cancel();
+  const visSrc = LANG==='hi' ? (sayW.hiR||sayW.en) : sayW.en;
+  animateMouth(visSrc, 900);
+  await tts(wordText(sayW), wordLang(sayW), 0.6);
+  clearMouthTimers(); setMouth('rest');
+  await pause(250);
+  await tts(LANG==='hi' ? 'बोलो!' : 'Say it!', LANG==='hi'?'hi-IN':'en-US', 0.9);
+}
+function armIdleTimer(){
+  clearTimeout(sayIdleTimer);
+  sayIdleTimer = setTimeout(async ()=>{
+    if(sayPopping || !document.getElementById('scr-say').classList.contains('active')) return;
+    await modelSayWord();   /* gentle re-model if quiet */
+    armIdleTimer();
+  }, 9000);
+}
+function updateMicUI(level){
+  const b=document.getElementById('balloon');
+  if(!sayPopping) b.style.transform = `scale(${(1+sayFill*0.5+level*0.12).toFixed(3)})`;
+  document.getElementById('micFill').style.width = Math.min(100, sayFill*100)+'%';
+}
+async function popBalloon(){
+  if(sayPopping) return;
+  sayPopping=true;
+  clearTimeout(sayIdleTimer);
+  document.getElementById('balloon').classList.add('pop');
+  const burst=document.createElement('div');
+  burst.className='burst'; burst.textContent='💥';
+  document.getElementById('balloonWrap').appendChild(burst);
+  setTimeout(()=>burst.remove(), 700);
+  chime(true); confetti();
+  correctCount++; localStorage.setItem('lt_stars',correctCount);
+  document.getElementById('starCount').textContent=correctCount;
+  const pr=PRAISE[Math.floor(Math.random()*PRAISE.length)];
+  showPraise(LANG==='hi' ? pr[1] : pr[0]+'🎉');
+  await tts(LANG==='hi' ? pr[1]+' '+(sayW.hi||sayW.en)+'!' : pr[0]+sayW.en+'!', LANG==='hi'?'hi-IN':'en-US', 0.9);
+  await pause(600);
+  if(document.getElementById('scr-say').classList.contains('active')) newSayRound();
+}
+async function startSayMic(){
+  stopSayMic();
+  try{
+    sayStream = await navigator.mediaDevices.getUserMedia({audio:true});
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();
+    const src=audioCtx.createMediaStreamSource(sayStream);
+    const an=audioCtx.createAnalyser(); an.fftSize=512; src.connect(an);
+    const data=new Uint8Array(an.fftSize);
+    document.getElementById('sayHint').textContent = LANG==='hi'
+      ? '🎤 बोलो — आवाज़ से गुब्बारा फूलेगा! (या छू लो!)' : '🎤 Say it — your voice blows up the balloon! (or tap it!)';
+    const loop=()=>{
+      an.getByteTimeDomainData(data);
+      let s=0; for(let i=0;i<data.length;i++){ const d=(data[i]-128)/128; s+=d*d; }
+      const rms=Math.sqrt(s/data.length);
+      const level=Math.min(1, rms*10);
+      if(!sayPopping){
+        if(level>0.25){ sayFill=Math.min(1, sayFill+level*0.035); armIdleOnVoice(); }
+        else sayFill=Math.max(0, sayFill-0.002);   /* very slow leak */
+        updateMicUI(level);
+        if(sayFill>=1) popBalloon();
+      }
+      sayRAF=requestAnimationFrame(loop);
+    };
+    loop();
+  }catch(e){
+    document.getElementById('sayHint').textContent =
+      '👆 Tap the balloon to pop it! (allow the mic on localhost/https for voice-popping)';
+  }
+}
+let lastVoiceReset=0;
+function armIdleOnVoice(){
+  const now=Date.now();
+  if(now-lastVoiceReset>1500){ lastVoiceReset=now; armIdleTimer(); }
+}
+function stopSayMic(){
+  if(sayRAF) cancelAnimationFrame(sayRAF); sayRAF=null;
+  if(sayStream){ sayStream.getTracks().forEach(t=>t.stop()); sayStream=null; }
+  clearTimeout(sayIdleTimer);
+}
+document.getElementById('balloon').onclick = ()=>{ if(!sayPopping) popBalloon(); };  /* one tap pops */
+document.getElementById('sayHear').onclick = ()=>modelSayWord();
+
+/* ================= SOUNDS ================= */
+function renderSounds(){
+  const g=document.getElementById('soundGrid');
+  g.innerHTML='';
+  deckWords().filter(w=>w.sound).forEach(w=>{
+    const d=document.createElement('div');
+    d.className='soundCard';
+    d.innerHTML=`<div class="bigEmoji">${w.emoji}</div><div class="sw">${wordText(w)}</div><div class="ss">${w.sound}</div>`;
+    d.onclick=async ()=>{
+      danceObject(d, w);
+      speechSynthesis.cancel();
+      await tts(w.sound,'en-US',0.9);
+      await pause(150);
+      await tts(wordText(w), wordLang(w));
+    };
+    g.appendChild(d);
+  });
+}
+
+/* ================= NAV ================= */
+document.querySelectorAll('.navBtn').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('.navBtn').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById('scr-'+b.dataset.scr).classList.add('active');
+    speechSynthesis.cancel();
+    if(b.dataset.scr==='say'){ newSayRound(); startSayMic(); }
+    else stopSayMic();
+    if(b.dataset.scr==='find') newRound();
+  };
+});
+
+/* ================= PARENT PANEL (hold gear 1.2s) ================= */
+let gearTimer=null;
+const gear=document.getElementById('gearBtn');
+gear.addEventListener('pointerdown',()=>{ gearTimer=setTimeout(openParent,1200); });
+['pointerup','pointerleave','pointercancel'].forEach(ev=>gear.addEventListener(ev,()=>clearTimeout(gearTimer)));
+document.getElementById('ppClose').onclick=()=>{
+  document.getElementById('parentPanel').classList.remove('open');
+  stopRec(); renderCard();
+};
+function openParent(){
+  document.getElementById('parentPanel').classList.add('open');
+  updateFaceRow(); renderParentRows();
+}
+
+/* ---- child's real face photo + mouth position ---- */
+function updateFaceRow(){
+  document.getElementById('faceStatus').textContent =
+    faceURL ? "✅ your child's face active — lips animate on it"
+    : (faceBroken ? 'offline — using cartoon face' : "built-in real toddler face — add your child's photo!");
+}
+document.getElementById('facePhotoBtn').onclick = ()=>document.getElementById('faceInput').click();
+document.getElementById('faceInput').onchange = async e=>{
+  const f=e.target.files[0]; e.target.value='';
+  if(!f) return;
+  await idbPut('face', f);
+  faceURL = URL.createObjectURL(f);
+  mouthPos = {x:50, y:70, w:18};
+  FIT = {s:1, x:0, y:0};
+  saveMouth(); saveFit();
+  updateFaceRow();
+  openMouthPicker();
+};
+document.getElementById('faceSpotBtn').onclick = ()=>{ if(activeFace()) openMouthPicker(); };
+document.getElementById('faceDelBtn').onclick = async ()=>{
+  await idbDel('face'); faceURL=null;
+  mouthPos = {...DEFAULT_MOUTH}; FIT = {s:1, x:0, y:0};
+  saveMouth(); saveFit();
+  updateFaceRow(); renderCard();
+};
+function saveMouth(){ localStorage.setItem('lt_mouthpos2', JSON.stringify(mouthPos)); }
+function saveFit(){ localStorage.setItem('lt_facefit', JSON.stringify(FIT)); }
+let mpMode='fit';
+function clampFit(){
+  const m = 50*(FIT.s-1);
+  FIT.x = Math.max(-m, Math.min(m, FIT.x));
+  FIT.y = Math.max(-m, Math.min(m, FIT.y));
+}
+function updatePickerView(){
+  const box=document.getElementById('mpRound');
+  const img=document.getElementById('mpImg');
+  img.src = activeFace()||'';
+  img.style.transform = `translate(${FIT.x}%,${FIT.y}%) scale(${FIT.s})`;
+  const ov=document.getElementById('mpOv');
+  if(!ov.innerHTML) ov.innerHTML = mouthMarkup();
+  ov.style.left=mouthPos.x+'%'; ov.style.top=mouthPos.y+'%';
+  ov.style.width = Math.round(box.clientWidth*(mouthPos.w||16)/100*1.22)+'px';
+  const sl=document.getElementById('mpSlider');
+  if(mpMode==='fit'){
+    sl.min=100; sl.max=300; sl.value=Math.round(FIT.s*100);
+    document.getElementById('mpSliderLabel').textContent='🔍 Zoom:';
+    document.getElementById('mpHint').textContent='Drag the photo to move it · slider to zoom';
+  } else {
+    sl.min=8; sl.max=40; sl.value=mouthPos.w||16;
+    document.getElementById('mpSliderLabel').textContent='👄 Lip size:';
+    document.getElementById('mpHint').textContent='Tap exactly on the lips · slider for lip size';
+  }
+  document.getElementById('mpModeFit').classList.toggle('on', mpMode==='fit');
+  document.getElementById('mpModeLips').classList.toggle('on', mpMode==='lips');
+}
+function openMouthPicker(){
+  mpMode='fit';
+  document.getElementById('mouthPicker').classList.add('open');
+  updatePickerView();
+}
+document.getElementById('mpModeFit').onclick = ()=>{ mpMode='fit'; updatePickerView(); };
+document.getElementById('mpModeLips').onclick = ()=>{ mpMode='lips'; updatePickerView(); };
+document.getElementById('mpSlider').oninput = e=>{
+  if(mpMode==='fit'){ FIT.s=+e.target.value/100; clampFit(); saveFit(); }
+  else { mouthPos.w=+e.target.value; saveMouth(); }
+  updatePickerView();
+};
+(function(){
+  const box=document.getElementById('mpRound');
+  let dragging=false, moved=false, lx=0, ly=0;
+  box.addEventListener('pointerdown', e=>{
+    dragging=true; moved=false; lx=e.clientX; ly=e.clientY;
+    try{ box.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  box.addEventListener('pointermove', e=>{
+    if(!dragging || mpMode!=='fit') return;
+    const r=box.getBoundingClientRect();
+    FIT.x += (e.clientX-lx)/r.width*100;
+    FIT.y += (e.clientY-ly)/r.height*100;
+    lx=e.clientX; ly=e.clientY; moved=true;
+    clampFit(); updatePickerView();
+  });
+  box.addEventListener('pointerup', e=>{
+    dragging=false;
+    if(mpMode==='fit'){ if(moved) saveFit(); return; }
+    const r=box.getBoundingClientRect();
+    mouthPos.x = +((e.clientX-r.left)/r.width*100).toFixed(1);
+    mouthPos.y = +((e.clientY-r.top)/r.height*100).toFixed(1);
+    saveMouth(); updatePickerView();
+  });
+})();
+document.getElementById('mpDone').onclick = ()=>{
+  document.getElementById('mouthPicker').classList.remove('open');
+  renderCard();
+};
+
+/* ---- per-word recordings & photos ---- */
+let mediaRec=null, recChunks=[], recId=null;
+function stopRec(){ if(mediaRec && mediaRec.state!=='inactive') mediaRec.stop(); }
+async function toggleRecord(w,btn){
+  if(mediaRec && mediaRec.state==='recording'){ stopRec(); return; }
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRec = new MediaRecorder(stream);
+    recChunks=[]; recId=w.id;
+    mediaRec.ondataavailable = e=>recChunks.push(e.data);
+    mediaRec.onstop = async ()=>{
+      stream.getTracks().forEach(t=>t.stop());
+      const blob = new Blob(recChunks,{type: mediaRec.mimeType||'audio/webm'});
+      await idbPut('voice:'+recId, blob);
+      hasVoice[recId]=true;
+      renderParentRows();
+    };
+    mediaRec.start();
+    btn.classList.add('recording'); btn.textContent='⏹';
+  }catch(e){
+    alert('Microphone not available. Open the app via http://localhost/Speech%20Therapy/ and allow the mic.');
+  }
+}
+async function playRec(w){ const b=await idbGet('voice:'+w.id); if(b) playBlob(b); }
+async function delRec(w){ await idbDel('voice:'+w.id); delete hasVoice[w.id]; renderParentRows(); }
+let photoTargetId=null;
+document.getElementById('photoInput').onchange = async e=>{
+  const f=e.target.files[0]; e.target.value='';
+  if(!f||!photoTargetId) return;
+  await idbPut('photo:'+photoTargetId, f);
+  customPhoto[photoTargetId]=URL.createObjectURL(f);
+  renderParentRows();
+};
+function pickPhoto(w){ photoTargetId=w.id; document.getElementById('photoInput').click(); }
+async function delPhoto(w){ await idbDel('photo:'+w.id); delete customPhoto[w.id]; renderParentRows(); }
+
+function renderParentRows(){
+  const box=document.getElementById('ppRows');
+  box.innerHTML='';
+  WORDS.forEach(w=>{
+    const row=document.createElement('div');
+    row.className='ppRow';
+    row.innerHTML=`<div class="rEmoji">${w.emoji}</div>
+      <div class="rName">${w.en}<small>${hasVoice[w.id]?'✅ your voice saved':'no recording yet'}${customPhoto[w.id]?' · 📷 custom photo':''}</small></div>`;
+    const rec=document.createElement('button');
+    rec.className='ppBtn rec'; rec.textContent='🎙️'; rec.title='Record';
+    rec.onclick=()=>toggleRecord(w,rec);
+    const play=document.createElement('button');
+    play.className='ppBtn'+(hasVoice[w.id]?' has':''); play.textContent='▶️'; play.title='Play recording';
+    play.onclick=()=>playRec(w);
+    const photo=document.createElement('button');
+    photo.className='ppBtn'+(customPhoto[w.id]?' has':''); photo.textContent='📷'; photo.title='Add photo';
+    photo.onclick=()=>pickPhoto(w);
+    const del=document.createElement('button');
+    del.className='ppBtn'; del.textContent='🗑️'; del.title='Delete recording & photo';
+    del.onclick=()=>{ delRec(w); delPhoto(w); };
+    row.append(rec,play,photo,del);
+    box.appendChild(row);
+  });
+}
+
+/* ================= VOICE COMMANDS (parent remote control) ================= */
+let recog=null, recogOn=false;
+function cmdToast(msg){
+  const t=document.getElementById('cmdToast');
+  t.textContent=msg; t.style.display='block';
+  clearTimeout(cmdToast.tm);
+  cmdToast.tm=setTimeout(()=>t.style.display='none',1600);
+}
+function activeScr(){
+  const s=document.querySelector('.screen.active');
+  return s ? s.id.replace('scr-','') : 'cards';
+}
+function goTab(name){ const b=document.querySelector(`.navBtn[data-scr="${name}"]`); if(b) b.click(); }
+const VOICE_CMDS = [
+ {re:/\b(next|aage|agla)\b/i, label:'⏭️ Next', fn:()=>{
+    const s=activeScr();
+    if(s==='cards') document.getElementById('nextBtn').click();
+    else if(s==='find') newRound();
+    else if(s==='say') newSayRound();
+ }},
+ {re:/\b(back|previous|peeche|pichhe)\b/i, label:'⏮️ Back', fn:()=>{
+    if(activeScr()==='cards') document.getElementById('prevBtn').click();
+ }},
+ {re:/\b(play|repeat|again|bolo|sunao)\b/i, label:'▶️ Play', fn:()=>{
+    const s=activeScr();
+    if(s==='cards'){ const w=deckWords()[cardIdx]; danceCard(w); sayWord(w); }
+    else if(s==='find') askPrompt();
+    else if(s==='say') modelSayWord();
+ }},
+ {re:/\b(teach|sikhao)\b/i, label:'🎓 Teach', fn:()=>{
+    if(activeScr()!=='cards') goTab('cards');
+    const w=deckWords()[cardIdx]; danceCard(w); teachWord(w);
+ }},
+ {re:/\b(pop|phodo|fodo)\b/i, label:'💥 Pop', fn:()=>{
+    if(activeScr()==='say' && !sayPopping) popBalloon();
+ }},
+ {re:/\b(slow|dheere)\b/i, label:'🐢 Slow', fn:()=>{
+    SPEED='slow'; localStorage.setItem('lt_speed',SPEED);
+    document.querySelectorAll('.spdBtn').forEach(x=>x.classList.toggle('on', x.dataset.spd===SPEED));
+ }},
+ {re:/\b(fast|normal|tez)\b/i, label:'🚶 Normal', fn:()=>{
+    SPEED='normal'; localStorage.setItem('lt_speed',SPEED);
+    document.querySelectorAll('.spdBtn').forEach(x=>x.classList.toggle('on', x.dataset.spd===SPEED));
+ }},
+ {re:/\b(words?|cards?)\b/i, label:'🃏 Words', fn:()=>goTab('cards')},
+ {re:/\b(find|game)\b/i, label:'🔍 Find It', fn:()=>goTab('find')},
+ {re:/\b(balloon|gubbara)\b/i, label:'🎈 Say It', fn:()=>goTab('say')},
+ {re:/\b(sounds?|awaaz)\b/i, label:'🎵 Sounds', fn:()=>goTab('sounds')},
+ {re:/\b(hindi)\b/i, label:'🌐 हिंदी', fn:()=>{ if(LANG!=='hi') document.getElementById('langBtn').click(); }},
+ {re:/\b(english|angrezi)\b/i, label:'🌐 English', fn:()=>{ if(LANG!=='en') document.getElementById('langBtn').click(); }},
+ {re:/\b(animals?|aussie|janwar)\b/i, label:'🦘 Animals', fn:()=>{ const b=document.querySelector('.deckBtn[data-deck="aussie"]'); if(b) b.click(); }},
+ {re:/\b(first|basic|home)\b/i, label:'🏠 First Words', fn:()=>{ const b=document.querySelector('.deckBtn[data-deck="basic"]'); if(b) b.click(); }},
+];
+function handleVoiceCmd(text){
+  if(speechSynthesis.speaking) return;           /* don't hear ourselves */
+  for(const c of VOICE_CMDS){
+    if(c.re.test(text)){ cmdToast(c.label); c.fn(); return; }
+  }
+}
+function startRecog(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ alert('Voice commands need Chrome or Edge.'); return false; }
+  recog = new SR();
+  recog.lang='en-IN'; recog.continuous=true; recog.interimResults=false;
+  recog.onresult = e=>{
+    const t=e.results[e.results.length-1][0].transcript;
+    handleVoiceCmd(t);
+  };
+  recog.onend = ()=>{ if(recogOn){ try{ recog.start(); }catch(err){} } };
+  recog.onerror = e=>{
+    if(e.error==='not-allowed' || e.error==='service-not-allowed'){
+      recogOn=false; updateVoiceBtn();
+      cmdToast('🎙️ Mic blocked — use localhost/https');
+    }
+  };
+  try{ recog.start(); }catch(err){ return false; }
+  return true;
+}
+function updateVoiceBtn(){
+  document.getElementById('voiceBtn').classList.toggle('on', recogOn);
+}
+document.getElementById('voiceBtn').onclick = ()=>{
+  if(recogOn){
+    recogOn=false;
+    if(recog) try{ recog.stop(); }catch(e){}
+    cmdToast('🎙️ Voice control OFF');
+  } else {
+    recogOn = startRecog();
+    if(recogOn) cmdToast('🎙️ Listening: "next", "play", "pop"…');
+  }
+  updateVoiceBtn();
+};
+
+/* ================= INIT ================= */
+(async function init(){
+  await dbReady;
+  for(const w of WORDS){
+    const v=await idbGet('voice:'+w.id); if(v) hasVoice[w.id]=true;
+    const p=await idbGet('photo:'+w.id); if(p) customPhoto[w.id]=URL.createObjectURL(p);
+  }
+  const face=await idbGet('face'); if(face) faceURL=URL.createObjectURL(face);
+  updateLangBtn();
+  renderCard();
+  renderSounds();
+  resolveWikiImages();
+})();
+</script>
+</body>
+</html>
