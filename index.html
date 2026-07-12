@@ -592,19 +592,16 @@ const idbDel = k => new Promise(r=>{ if(!db)return r(); const t=db.transaction('
 const customPhoto = {}; // word id -> objectURL
 const hasVoice = {};    // word id -> true
 
-/* Real toddler face: your child's photo > built-in real photo (Wikimedia Commons,
-   'An Indian baby.jpg', free license) > cartoon fallback if offline */
-const DEFAULT_FACE = 'https://upload.wikimedia.org/wikipedia/commons/3/3e/An_Indian_baby.jpg';
-const DEFAULT_MOUTH = {x:47, y:71, w:16};   /* w = lip width as % of face box */
-let faceURL = null;      // custom photo objectURL
-let faceBroken = false;  // default photo failed to load (offline)
+/* Face for lip-sync: your child's photo (stays on YOUR device only) > cartoon toddler */
+const DEFAULT_MOUTH = {x:50, y:70, w:18};   /* w = lip width as % of face box */
+let faceURL = null;      // custom photo objectURL (from IndexedDB, never uploaded)
 let mouthPos = JSON.parse(localStorage.getItem('lt_mouthpos2')||'null') || {...DEFAULT_MOUTH};
 if(!mouthPos.w) mouthPos = {...DEFAULT_MOUTH};
 /* photo fit inside the round frame: s = zoom, x/y = pan offset (%) */
 let FIT = JSON.parse(localStorage.getItem('lt_facefit')||'null') || {s:1, x:0, y:0};
-const activeFace = () => faceURL || (faceBroken ? null : DEFAULT_FACE);
+const activeFace = () => faceURL;
 window.__faceErr = function(){
-  faceBroken = true;
+  faceURL = null;   /* broken custom photo → cartoon */
   renderCard();
   const pf=document.getElementById('promptFace');
   if(pf && pf.innerHTML) pf.innerHTML = faceHTML(64);
@@ -1041,8 +1038,11 @@ document.getElementById('hearBtn').onclick = askPrompt;
 /* ================= SAY IT! (voice inflates & pops the balloon) ================= */
 let sayW=null, sayStream=null, sayRAF=null, sayFill=0, sayPopping=false, sayIdleTimer=null, sayTaps=0;
 function pickSayWord(){
-  const pool = deckWords();
-  return pool[Math.floor(Math.random()*pool.length)];
+  /* Say It uses EASY words only: 1–2 syllables, short — right for a toddler's mouth */
+  let pool = deckWords().filter(w => w.t.say.split('-').length<=2 && w.en.replace(/[^a-z]/gi,'').length<=6);
+  if(pool.length<4) pool = deckWords();
+  const next = pool[Math.floor(Math.random()*pool.length)];
+  return (sayW && next.id===sayW.id && pool.length>1) ? pickSayWord() : next;
 }
 const BALLOON_COLORS = [['#ff8fb3','#f43f7a'],['#93c5fd','#3b82f6'],['#fde68a','#f59e0b'],
                         ['#a7f3d0','#10b981'],['#ddd6fe','#8b5cf6'],['#fdba74','#ea580c']];
@@ -1195,8 +1195,8 @@ function openParent(){
 /* ---- child's real face photo + mouth position ---- */
 function updateFaceRow(){
   document.getElementById('faceStatus').textContent =
-    faceURL ? "✅ your child's face active — lips animate on it"
-    : (faceBroken ? 'offline — using cartoon face' : "built-in real toddler face — add your child's photo!");
+    faceURL ? "✅ your child's face active — lips animate on it (stored only on this device)"
+    : "no photo — using cartoon face. Add your child's photo!";
 }
 document.getElementById('facePhotoBtn').onclick = ()=>document.getElementById('faceInput').click();
 document.getElementById('faceInput').onchange = async e=>{

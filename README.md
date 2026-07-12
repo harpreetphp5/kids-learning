@@ -18,6 +18,25 @@ A free, single-file speech therapy web app for toddlers who are reluctant to spe
 - **🗣️ Voice remote control** — parents can say "next", "play", "teach", "pop", "hindi" from across the room
 - **📱 Mobile friendly** — works on any phone; use "Add to Home Screen" for a full-screen app feel
 
+## Voice commands
+
+Tap the **🎙️ button** in the top bar to turn on voice control (Chrome/Edge). Then say:
+
+| Command | Action |
+|---|---|
+| "next" / "aage" | next card or new game round |
+| "back" / "peeche" | previous card |
+| "play" / "repeat" / "bolo" | say the current word again |
+| "teach" / "sikhao" | syllable-by-syllable teach mode |
+| "pop" / "phodo" | pop the balloon (Say It game) |
+| "slow" / "dheere" | slow speech mode |
+| "fast" / "normal" / "tez" | normal speed |
+| "words", "find", "balloon", "sounds" | switch tabs |
+| "hindi" / "english" | switch language |
+| "animals" / "first words" | switch word deck |
+
+A small toast confirms each command it hears. Tap 🎙️ again to turn it off.
+
 ## How to use
 
 1. Open the link on a phone or computer (Chrome recommended)
@@ -31,7 +50,7 @@ Everything stays on your device. Photos and voice recordings are stored in the b
 
 ## Tech
 
-Single `index.html` — no frameworks, no build step. Uses the Web Speech API (speech synthesis + recognition), MediaRecorder, Web Audio (realtime lip-sync and the balloon game), and IndexedDB. Word photos come from Wikipedia via its public API. Default toddler face: ["An Indian baby.jpg"](https://commons.wikimedia.org/wiki/File:An_Indian_baby.jpg) from Wikimedia Commons (free license).
+Single `index.html` — no frameworks, no build step. Uses the Web Speech API (speech synthesis + recognition), MediaRecorder, Web Audio (realtime lip-sync and the balloon game), and IndexedDB. Word photos come from Wikipedia via its public API. The lip-sync face is a friendly cartoon by default; if you add your own child's photo it never leaves your device.
 
 Microphone features (voice recording, balloon game, voice commands) need HTTPS or localhost — GitHub Pages provides HTTPS, so everything works on the live link.
 
